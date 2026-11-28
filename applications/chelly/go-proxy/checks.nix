@@ -2,7 +2,7 @@
   lib,
   runCommand,
   athenaPkgs,
-  workbenchPkgs,
+  hestiaPkgs,
   homeManagerLib,
   chellyModuleInputs,
 }:
@@ -26,7 +26,7 @@ let
     hostHomeModule = ../../../hosts/athena/homes/chelly.nix;
   };
   linux = chellyHomeConfig {
-    pkgs = workbenchPkgs;
+    pkgs = hestiaPkgs;
     hostHomeModule = { };
     extraModules = [ withAllow ];
   };

@@ -2,7 +2,7 @@
   lib,
   runCommand,
   athenaPkgs,
-  workbenchPkgs,
+  hestiaPkgs,
   homeManagerLib,
   inputs,
 }:
@@ -49,8 +49,8 @@ let
     warashi.brainium-handoff.enable = true;
   };
   mac = home athenaPkgs [ enabled ];
-  linux = home workbenchPkgs [ enabled ];
-  disabled = home workbenchPkgs [ ];
+  linux = home hestiaPkgs [ enabled ];
+  disabled = home hestiaPkgs [ ];
   target = config: config.warashi.locdog.targets.brainium-handoff;
 
   tests = lib.runTests {

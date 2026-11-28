@@ -2,7 +2,7 @@
   lib,
   runCommand,
   athenaPkgs,
-  workbenchPkgs,
+  hestiaPkgs,
   homeManagerLib,
   inputs,
 }:
@@ -42,9 +42,9 @@ let
     };
   };
   mac = home athenaPkgs [ withTarget ];
-  linux = home workbenchPkgs [ withTarget ];
+  linux = home hestiaPkgs [ withTarget ];
   macWithout = home athenaPkgs [ ];
-  linuxWithout = home workbenchPkgs [ ];
+  linuxWithout = home hestiaPkgs [ ];
   locdogConfig = config: builtins.fromJSON config.home.file.".config/locdog/config.json".text;
   agent = mac.launchd.agents.locdog;
   service = linux.systemd.user.services.locdog;

@@ -182,14 +182,14 @@
                 option-naming = pkgs.callPackage ./checks/option-naming.nix {
                   systems = [
                     self.darwinConfigurations.athena
-                    self.nixosConfigurations.workbench
+                    self.nixosConfigurations.hestia
                   ];
                 };
                 git-check-new-ignored = pkgs.callPackage ./applications/git/handoff/package.nix { };
                 brainium-handoff-pending = pkgs.callPackage ./applications/brainium-handoff/package.nix { };
                 brainium-handoff-config = pkgs.callPackage ./applications/brainium-handoff/checks.nix {
                   athenaPkgs = self.darwinConfigurations.athena.pkgs;
-                  workbenchPkgs = self.nixosConfigurations.workbench.pkgs;
+                  hestiaPkgs = self.nixosConfigurations.hestia.pkgs;
                   homeManagerLib = inputs.home-manager.lib;
                   inherit inputs;
                 };
@@ -207,36 +207,34 @@
                 };
                 chelly-go-proxy-config = pkgs.callPackage ./applications/chelly/go-proxy/checks.nix {
                   athenaPkgs = self.darwinConfigurations.athena.pkgs;
-                  workbenchPkgs = self.nixosConfigurations.workbench.pkgs;
+                  hestiaPkgs = self.nixosConfigurations.hestia.pkgs;
                   homeManagerLib = inputs.home-manager.lib;
                   chellyModuleInputs = inputs;
                 };
                 locdog-config = pkgs.callPackage ./applications/locdog/checks.nix {
                   athenaPkgs = self.darwinConfigurations.athena.pkgs;
-                  workbenchPkgs = self.nixosConfigurations.workbench.pkgs;
+                  hestiaPkgs = self.nixosConfigurations.hestia.pkgs;
                   homeManagerLib = inputs.home-manager.lib;
                   inherit inputs;
                 };
                 chelly-config = pkgs.callPackage ./applications/chelly/checks.nix {
                   athena = self.darwinConfigurations.athena.config;
-                  workbench = self.nixosConfigurations.workbench.config;
+                  hestia = self.nixosConfigurations.hestia.config;
                   # Podman インストールの有無だけを見るテストは、host の完全な
                   # pkgs/home-manager lib を使いつつも chelly モジュールだけを
                   # 評価する最小構成を組み立てるため、それぞれの pkgs だけを渡す
-                  # (athena.config / workbench.config そのものは渡さない)。
+                  # (athena.config / hestia.config そのものは渡さない)。
                   athenaPkgs = self.darwinConfigurations.athena.pkgs;
-                  workbenchPkgs = self.nixosConfigurations.workbench.pkgs;
+                  hestiaPkgs = self.nixosConfigurations.hestia.pkgs;
                   homeManagerLib = inputs.home-manager.lib;
                   chellyModuleInputs = inputs;
                 };
               }
-              //
-                lib.optionalAttrs (system == self.nixosConfigurations.workbench.pkgs.stdenv.hostPlatform.system)
-                  {
-                    chelly-agent-config = pkgs.callPackage ./applications/chelly/agent-checks.nix {
-                      workbenchSystem = self.nixosConfigurations.workbench;
-                    };
-                  }
+              // lib.optionalAttrs (system == self.nixosConfigurations.hestia.pkgs.stdenv.hostPlatform.system) {
+                chelly-agent-config = pkgs.callPackage ./applications/chelly/agent-checks.nix {
+                  hestiaSystem = self.nixosConfigurations.hestia;
+                };
+              }
               // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                 pi-ud-co2s-exporter = pkgs.callPackage ./hosts/pi/ud-co2s-exporter/package.nix { };
               };

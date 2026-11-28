@@ -8,16 +8,16 @@
   jq,
   nix,
   athena,
-  workbench,
+  hestia,
   athenaPkgs,
-  workbenchPkgs,
+  hestiaPkgs,
   homeManagerLib,
   chellyModuleInputs,
   stdenv,
 }:
 let
   macHome = athena.home-manager.users.warashi;
-  linuxHome = workbench.home-manager.users.warashi;
+  linuxHome = hestia.home-manager.users.warashi;
 
   # macHome.home.packages / linuxHome.home.packages は完全な host config が持ち込む
   # 無関係なパッケージまで含むので、Podman の有無だけを見るテストは最小構成で評価する。
@@ -42,7 +42,7 @@ let
     ];
   };
   linuxChellyHome = chellyHomeConfig {
-    pkgs = workbenchPkgs;
+    pkgs = hestiaPkgs;
     hostHomeModule = { };
   };
 
@@ -61,13 +61,13 @@ let
         package = installsPackage "chelly" linuxChellyHome;
         podman = installsPodman linuxChellyHome;
         config = linuxChellyHome.xdg.configFile ? "chelly/config.toml";
-        workbench = linuxHome.xdg.configFile ? "chelly/config.toml";
+        hestia = linuxHome.xdg.configFile ? "chelly/config.toml";
       };
       expected = {
         package = false;
         podman = false;
         config = false;
-        workbench = false;
+        hestia = false;
       };
     };
     test-mac-does-not-install-podman-with-homebrew = {

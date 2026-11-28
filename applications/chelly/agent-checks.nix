@@ -2,20 +2,20 @@
   lib,
   runCommand,
   python3,
-  workbenchSystem,
+  hestiaSystem,
 }:
 let
-  workbench = workbenchSystem.config;
-  agent = workbench.users.users.chelly-agent or { };
-  owner = workbench.users.users.warashi;
-  workspacesGid = workbench.users.groups.chelly-workspaces.gid;
-  runnerRules = lib.filter (rule: rule.runAs == "chelly-agent") workbench.security.sudo.extraRules;
+  hestia = hestiaSystem.config;
+  agent = hestia.users.users.chelly-agent or { };
+  owner = hestia.users.users.warashi;
+  workspacesGid = hestia.users.groups.chelly-workspaces.gid;
+  runnerRules = lib.filter (rule: rule.runAs == "chelly-agent") hestia.security.sudo.extraRules;
   runnerCommand = (lib.head (lib.head runnerRules).commands).command;
-  ownerHome = workbench.home-manager.users.warashi;
-  launcherNames = map (package: package.name or "") workbench.environment.systemPackages;
+  ownerHome = hestia.home-manager.users.warashi;
+  launcherNames = map (package: package.name or "") hestia.environment.systemPackages;
   launcher = lib.findFirst (
     package: (package.name or "") == "chelly"
-  ) null workbench.environment.systemPackages;
+  ) null hestia.environment.systemPackages;
   tests = lib.runTests {
     # 本人の home には chelly が無いので、専用入口をそのまま chelly として呼ぶ。
     test-launcher-is-named-chelly = {
@@ -32,7 +32,7 @@ let
       expr =
         let
           disabled =
-            (workbenchSystem.extendModules {
+            (hestiaSystem.extendModules {
               modules = [ { warashi.chelly-agent.enable = lib.mkForce false; } ];
             }).config;
         in
@@ -52,7 +52,7 @@ let
     test-agent-gets-only-dedicated-model-envfile = {
       expr =
         let
-          secret = workbench.sops.secrets.chelly-agent-dotenv or { };
+          secret = hestia.sops.secrets.chelly-agent-dotenv or { };
         in
         {
           owner = secret.owner or null;
@@ -61,7 +61,7 @@ let
           key = secret.key or null;
           path = secret.path or null;
           neededForUsers = secret.neededForUsers or null;
-          envfiles = workbench.warashi.chelly-agent.envfiles;
+          envfiles = hestia.warashi.chelly-agent.envfiles;
         };
       expected = {
         owner = "chelly-agent";
@@ -77,7 +77,7 @@ let
       expr =
         let
           unsafe =
-            (workbenchSystem.extendModules {
+            (hestiaSystem.extendModules {
               modules = [ { users.users.chelly-agent.extraGroups = [ "wheel" ]; } ];
             }).config;
         in
@@ -164,11 +164,11 @@ let
       expected = 988;
     };
     test-agent-can-use-untrusted-proxy = {
-      expr = workbench.systemd.sockets.chelly-nix-proxy.socketConfig.SocketGroup or null;
+      expr = hestia.systemd.sockets.chelly-nix-proxy.socketConfig.SocketGroup or null;
       expected = "chelly-agent";
     };
     test-proxy-keeps-untrusted-identity = {
-      expr = workbench.systemd.services."chelly-nix-proxy@".serviceConfig.User;
+      expr = hestia.systemd.services."chelly-nix-proxy@".serviceConfig.User;
       expected = "chelly-nix-proxy";
     };
     test-primary-user-keeps-private-home = {
@@ -187,7 +187,7 @@ runCommand "chelly-agent-config-check"
     nativeBuildInputs = [ python3 ];
   }
   ''
-    test -f ${workbench.environment.etc.sudoers.source}
+    test -f ${hestia.environment.etc.sudoers.source}
 
     # 専用環境へ配る設定は、本人の home-manager が host の ~/.claude に書くものと同じ生成物だけ。
     test -f ${ownerHome.warashi.claude.bundle}/CLAUDE.md
@@ -231,8 +231,8 @@ runCommand "chelly-agent-config-check"
     grep -Eq '^exec env -i "\$\{agent_env\[@\]\}" /nix/store/[^ ]*/bin/chelly-handoff-session "\$@"$' ${runnerCommand}
 
     python3 - \
-      ${workbench.environment.etc."chelly-agent/chelly/config.toml".source} \
-      ${workbench.environment.etc."chelly-agent/chelly/Dockerfile".source} <<'PY'
+      ${hestia.environment.etc."chelly-agent/chelly/config.toml".source} \
+      ${hestia.environment.etc."chelly-agent/chelly/Dockerfile".source} <<'PY'
     import os
     import sys
     import tomllib
