@@ -676,11 +676,11 @@
     "vertico": {
       "flake": false,
       "locked": {
-        "lastModified": 1795721242,
-        "narHash": "sha256-n/Dy973ArdH3vesJ5oZq9QTZJVrOJIqQF641qKfuisg=",
+        "lastModified": 1795867035,
+        "narHash": "sha256-mETrlDUPB8rlgKANdydsGRQk+FmZoWCYJOOv22u+Rrg=",
         "owner": "minad",
         "repo": "vertico",
-        "rev": "6976caba3c83799e54d3e2647f6dee79f18869b2",
+        "rev": "927a310c084cefba91bfe7abea71668ba0d557a7",
         "type": "github"
       },
       "original": {
