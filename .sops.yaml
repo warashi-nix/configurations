@@ -3,7 +3,6 @@ keys:
   - &athena "age1w7xxgnxeuj37mdpq27wqhpf3td3rwnjtlcxgauvdyget8yfuuf3sax65tw"
   - &duna "age1l5uf3k2x5z0eprxhy5x7pvjt4pvtph6j4jct9sr6z07mupus3v3qjyu72w"
   - &hestia "age1rdh3sv6gelxma0rp5rmn6gcs4pfw3v8egd0v953424gtgp223pxqpw5rvz"
-  - &workbench "age1xddge8ga0ra6fshfjtecfw00kexytlu0n6smj0yyjla4zd795g9qe6lfjr"
   - &work "age163zae0wt5vvvuuxdlxvt68zezyufu6dwz6ax5z7lk26kemypv9ws0pvldy"
   - &pi "age1axm5yfnhst7wxh7cgcm43wfdq4t80jaekgrfqqmprmzglqhrhdasjtmc97"
 creation_rules:
@@ -14,6 +13,5 @@ creation_rules:
           - *athena
           - *duna
           - *hestia
-          - *workbench
           - *work
           - *pi
