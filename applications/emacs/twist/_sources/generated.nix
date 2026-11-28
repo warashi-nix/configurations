@@ -20,15 +20,15 @@
   };
   gnu-elpa = {
     pname = "gnu-elpa";
-    version = "afdf065be7fefe8c26cf0155ad278b9916f10470";
+    version = "100b96c9c0ebe3e162bcb754aa4cf8848eb1a833";
     src = fetchFromGitHub {
       owner = "elpa-mirrors";
       repo = "elpa";
-      rev = "afdf065be7fefe8c26cf0155ad278b9916f10470";
+      rev = "100b96c9c0ebe3e162bcb754aa4cf8848eb1a833";
       fetchSubmodules = false;
-      sha256 = "sha256-C0xHUjnfAMJ5W7caNG+makxPCTP3/rbVRyp5tgEQB7k=";
+      sha256 = "sha256-t5V2e6moBHHrBGXAW6HAKsgDjwbHHFqq0a+yata84dE=";
     };
-    date = "2026-11-04";
+    date = "2026-11-27";
   };
   melpa = {
     pname = "melpa";
