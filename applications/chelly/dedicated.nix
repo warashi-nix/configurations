@@ -1,6 +1,6 @@
 # macOS の chelly を、本人の環境・権限から分離した専用構成にする。
 #
-# NixOS (workbench) は別の OS ユーザーを境界にし、modules/nixos/chelly-agent.nix が
+# NixOS (hestia) は別の OS ユーザーを境界にし、modules/nixos/chelly-agent.nix が
 # 専用入口 chelly を足す。macOS には別ユーザーも sudo の入口も無いので、
 # Podman machine に共有するディレクトリを境界にする。VM に見せるのは専用領域と
 # ~/.local/share/chelly の実体だけで、home 全体・本人の ~/.claude・~/.copilot・

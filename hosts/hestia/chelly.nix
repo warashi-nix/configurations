@@ -19,8 +19,8 @@
     ];
   };
   # 複数の agent が同時に動くと、コンテナごとの CPU 上限の合計がコア数を超える。
-  # slice 名に uid が要るので、既に割り当てられている値で固定する。workbench の uid は
-  # 異なりうるため、モジュールには置かない。
+  # slice 名に uid が要るので、既に割り当てられている値で固定する。uid はホストごとに
+  # 割り当て済みの値が異なりうるため、モジュールには置かない。
   users.users = lib.mkIf config.warashi.chelly-agent.enable {
     chelly-agent.uid = 999;
   };

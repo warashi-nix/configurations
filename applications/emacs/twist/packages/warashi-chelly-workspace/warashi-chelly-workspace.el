@@ -111,7 +111,7 @@ handoff 名が同じでも別の名前にするため。"
 (defun warashi-chelly-workspace-available-p ()
   "このホストで専用 clone を作れるなら非 nil。"
   ;; chelly-handoff は git の設定と一緒に全ホストへ入るが、専用領域は
-  ;; workbench と athena にしか無い。実行ファイルだけで判定すると、他の
+  ;; hestia と athena にしか無い。実行ファイルだけで判定すると、他の
   ;; ホストで種類を聞いた末に create が失敗する。
   (and (executable-find warashi-chelly-workspace-handoff-program)
        (file-directory-p warashi-chelly-workspace-root)

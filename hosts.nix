@@ -16,9 +16,5 @@
     pi = {
       system = "aarch64-linux";
     };
-    # remote workbench (OCI A1 Flex)
-    workbench = {
-      system = "aarch64-linux";
-    };
   };
 }

@@ -77,7 +77,7 @@ ROOT はその一時ディレクトリを束縛する変数名。"
                        (warashi-chelly-workspace-test--clone outside "main")))
         (delete-directory outside t)))
     (should-not (warashi-chelly-workspace-parse
-                 "/ssh:workbench:/srv/chelly-workspaces/github.com/Warashi/configurations/main/"))))
+                 "/ssh:hestia:/srv/chelly-workspaces/github.com/Warashi/configurations/main/"))))
 
 (ert-deftest warashi-chelly-workspace-test-parse-resolves-symlink ()
   "root や clone への symlink 経由でも実体で判定する。"
@@ -160,7 +160,7 @@ ROOT はその一時ディレクトリを束縛する変数名。"
                (lambda (&rest _) (ert-fail "file-truename was called for a remote project"))))
       (should (equal "main"
                      (project-name
-                      '(vc Git "/ssh:workbench:/srv/chelly-workspaces/github.com/Warashi/configurations/main/")))))))
+                      '(vc Git "/ssh:hestia:/srv/chelly-workspaces/github.com/Warashi/configurations/main/")))))))
 
 ;;;; 本人の repository から見た clone の列挙と作成
 
