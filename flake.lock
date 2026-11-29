@@ -332,11 +332,11 @@
         "zon2nix": "zon2nix"
       },
       "locked": {
-        "lastModified": 1794848288,
-        "narHash": "sha256-Mng/jaNBOWEQOBnLrWZ3TtCaR3j2wq3ssJrQNLI2QZ0=",
+        "lastModified": 1795948851,
+        "narHash": "sha256-KyrTfmfHAcu4CxWgspkJnUPgNIZ0e4OaPzO6VS0TfeY=",
         "owner": "Warashi",
         "repo": "emacs-spectreshell",
-        "rev": "97466e6522e827a34b23958364ba5a830ee7117c",
+        "rev": "95381d172caa07d7c588684d0273fdb4aa2d93d2",
         "type": "github"
       },
       "original": {
