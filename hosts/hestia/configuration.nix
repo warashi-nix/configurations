@@ -12,6 +12,7 @@
 
   networking.hostName = "hestia";
   networking.useNetworkd = true;
+  networking.nftables.enable = true;
   systemd.network.enable = true;
   security.pam = {
     rssh.enable = true;
