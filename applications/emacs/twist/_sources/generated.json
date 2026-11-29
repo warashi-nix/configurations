@@ -43,7 +43,7 @@
     },
     "melpa": {
         "cargoLock": null,
-        "date": "2026-11-26",
+        "date": "2026-11-29",
         "extract": null,
         "name": "melpa",
         "passthru": null,
@@ -55,12 +55,12 @@
             "name": null,
             "owner": "melpa",
             "repo": "melpa",
-            "rev": "30644f41be6a112c3c6054031b5f6d0ceba9f43b",
-            "sha256": "sha256-56abyfLXyV97frL5243XMwiTkXVGIfL2yQk6CtRVVoo=",
+            "rev": "993e4d57d0b6e5e20879ca1f61c7483accae96cb",
+            "sha256": "sha256-tDqrSlTGDpOZuiOWRNZP0kspn08MfsLYvGdpGZOKFIc=",
             "sparseCheckout": [],
             "type": "github"
         },
-        "version": "30644f41be6a112c3c6054031b5f6d0ceba9f43b"
+        "version": "993e4d57d0b6e5e20879ca1f61c7483accae96cb"
     },
     "nongnu-elpa": {
         "cargoLock": null,
