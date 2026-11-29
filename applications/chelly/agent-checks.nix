@@ -17,6 +17,17 @@ let
     package: (package.name or "") == "chelly"
   ) null hestia.environment.systemPackages;
   tests = lib.runTests {
+    # build の通信は agent と同じ uid から出るので、build の期間を journal の印で挟み、
+    # 外向き通信の記録の許可リストの候補から外せるようにする。
+    test-build-is-marked-in-journal = {
+      expr = lib.mapAttrs (
+        _: hook: builtins.match ".*/bin/logger -t chelly-egress-build (build-[a-z]+)\n" hook
+      ) hestia.warashi.chelly-agent.buildHooks;
+      expected = {
+        before = [ "build-start" ];
+        after = [ "build-end" ];
+      };
+    };
     # 本人の home には chelly が無いので、専用入口をそのまま chelly として呼ぶ。
     test-launcher-is-named-chelly = {
       expr = {

@@ -8,11 +8,21 @@ let
   uid = config.users.users.chelly-agent.uid;
   dnsPort = 5300;
   nflogGroup = 1;
+  mark = event: ''
+    ${pkgs.util-linux}/bin/logger -t chelly-egress-build ${event}
+  '';
 in
 {
   # chelly-agent の uid が出す通信の宛先を、通信を変えずに journal へ記録する。
   # pasta はコンテナの通信をホストのソケットで出すので、uid で拾える。
   config = lib.mkIf config.warashi.chelly-agent.enable {
+    # build の通信も同じ uid から出るので、build の期間を印で挟んで許可リストの候補から
+    # 外せるようにする。
+    warashi.chelly-agent.buildHooks = {
+      before = mark "build-start";
+      after = mark "build-end";
+    };
+
     networking.nftables.tables.chelly-egress-log = {
       family = "inet";
       content = ''
