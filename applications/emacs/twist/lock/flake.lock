@@ -35,11 +35,11 @@
     "agentel": {
       "flake": false,
       "locked": {
-        "lastModified": 1795866671,
-        "narHash": "sha256-LVKDd7TkkY51wBfgnCx3CjATde/EsTfi4+AgxYK+mbw=",
+        "lastModified": 1795986466,
+        "narHash": "sha256-b1IdtBX/Bf1Y862oPdavTg5WxKSR/F+N3p31lIKco/w=",
         "owner": "Warashi",
         "repo": "emacs-agentel",
-        "rev": "4e9e87c9f6c67aeb8a5b2321e327a3bb958ae2b2",
+        "rev": "3b84ade9565808d99591e2b853c6fc60365dc76a",
         "type": "github"
       },
       "original": {
