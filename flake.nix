@@ -256,7 +256,7 @@
                 src = ./.;
                 hooks = {
                   actionlint.enable = true;
-                  hadolint.enable = true;
+                  # hadolint.enable = true; # https://github.com/NixOS/nixpkgs/issues/594855
                   treefmt.enable = true;
                 };
               };
