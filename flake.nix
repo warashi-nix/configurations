@@ -200,6 +200,9 @@
                 claude-extra-settings = pkgs.callPackage ./applications/claude/extra-settings-test.nix { };
                 chelly-session-messaging = pkgs.callPackage ./applications/chelly/session-messaging-test.nix { };
                 chelly-go-proxy = pkgs.callPackage ./applications/chelly/go-proxy/package.nix { };
+                chelly-gvproxy-egress-log = pkgs.callPackage ./applications/chelly/egress-log/package.nix {
+                  logPath = "/tmp/chelly-egress.log";
+                };
                 chelly-handoff-session = pkgs.callPackage ./applications/chelly/handoff-session/package.nix {
                   chelly = inputs.chelly.packages.${system}.chelly;
                   workspaces = "/srv/chelly-workspaces";
