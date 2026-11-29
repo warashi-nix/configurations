@@ -1173,11 +1173,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795866652,
-        "narHash": "sha256-tFRKqWjP4EnN2plz8913l8ekGehiU6Qww4YNhOf1G3E=",
+        "lastModified": 1795935259,
+        "narHash": "sha256-0fPqG3aEkqcw89jGB8vuGb4gLFnFh/0Jbqzibx8X4/s=",
         "owner": "Warashi",
         "repo": "sekken",
-        "rev": "b6a5522d2636f72881f4bd4edc70be8a87500de1",
+        "rev": "ff24dda452490420415efa379d9adf7dd819d6e7",
         "type": "github"
       },
       "original": {
