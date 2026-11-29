@@ -118,7 +118,7 @@ in
     # podman machine rm を実行してから switch する。
     services.podman = {
       enable = true;
-      package = pkgs.podman;
+      package = cfg.podmanPackage;
       # 既定 machine は /Users を丸ごと共有するので、境界に反する。
       useDefaultMachine = false;
       # provider を containers.conf に書き、CONTAINERS_MACHINE_PROVIDER の export を不要にする。

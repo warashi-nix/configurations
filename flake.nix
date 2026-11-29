@@ -214,6 +214,11 @@
                   homeManagerLib = inputs.home-manager.lib;
                   chellyModuleInputs = inputs;
                 };
+                chelly-egress-log-config = pkgs.callPackage ./applications/chelly/egress-log/checks.nix {
+                  athenaPkgs = self.darwinConfigurations.athena.pkgs;
+                  homeManagerLib = inputs.home-manager.lib;
+                  chellyModuleInputs = inputs;
+                };
                 locdog-config = pkgs.callPackage ./applications/locdog/checks.nix {
                   athenaPkgs = self.darwinConfigurations.athena.pkgs;
                   hestiaPkgs = self.nixosConfigurations.hestia.pkgs;

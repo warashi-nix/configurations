@@ -23,6 +23,7 @@ in
 {
   imports = [
     ./dedicated.nix
+    ./egress-log
     ./go-proxy
     ./handoff-repos.nix
   ];
@@ -37,6 +38,14 @@ in
       type = types.package;
       description = "Package for Chelly.";
       default = inputs.chelly.packages.${pkgs.stdenv.hostPlatform.system}.chelly;
+    };
+    podmanPackage = mkOption {
+      type = types.package;
+      description = ''
+        Podman for Chelly. PATH の podman と machine を起動する podman を揃えるため、
+        どちらもここから取る。
+      '';
+      default = pkgs.podman;
     };
     dockerfile = mkOption {
       type = types.path;
@@ -79,7 +88,7 @@ in
 
   config = mkIf cfg.enable {
     # bin/chelly は dedicated.nix の wrapper が持つ。
-    home.packages = [ pkgs.podman ];
+    home.packages = [ cfg.podmanPackage ];
 
     # VM に共有するホームから Mac の /nix/store へのリンクは解決できないため、実体を渡す。
     home.activation.chelly-git-ignore = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
