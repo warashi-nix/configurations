@@ -1,6 +1,7 @@
 {
   lib,
   runCommand,
+  jq,
   athenaPkgs,
   homeManagerLib,
   chellyModuleInputs,
@@ -17,6 +18,13 @@ let
     hostHomeModule = ../../../hosts/athena/homes/chelly.nix;
     extraModules = [ { warashi.chelly.egressLog.enable = lib.mkForce false; } ];
   };
+  # build の hook は sandbox の中で走らせて、書いた印を読む。
+  macWithRelativeLog = chellyHomeConfig {
+    pkgs = athenaPkgs;
+    hostHomeModule = ../../../hosts/athena/homes/chelly.nix;
+    extraModules = [ { warashi.chelly.egressLog.logPath = lib.mkForce "egress.jsonl"; } ];
+  };
+  hooks = macWithRelativeLog.warashi.chelly.buildHooks;
 
   logPath = mac.warashi.chelly.egressLog.logPath;
   podmans = config: {
@@ -61,6 +69,14 @@ let
   };
 in
 assert lib.assertMsg (tests == [ ]) (builtins.toJSON tests);
-runCommand "chelly-egress-log-config-check" { } ''
+runCommand "chelly-egress-log-config-check" { nativeBuildInputs = [ jq ]; } ''
+  set -eu
+  # build の期間を、gvproxy の記録と同じファイルの同じ時刻の書式の印で挟む。
+  echo '{"time":"2026-11-29T07:00:00Z","proto":"tcp","dst":"203.0.113.1:443"}' >egress.jsonl
+  ${hooks.before}
+  ${hooks.after}
+  events=$(jq -r 'select(.proto == "mark") | .event' egress.jsonl | paste -sd,)
+  [ "$events" = build-start,build-end ] || { echo "marks: $events" >&2; exit 1; }
+  jq -e -s '[.[] | select(.proto == "mark") | .time | fromdateiso8601] | length == 2' egress.jsonl >/dev/null
   mkdir "$out"
 ''

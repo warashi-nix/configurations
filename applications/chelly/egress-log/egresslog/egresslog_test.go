@@ -237,3 +237,15 @@ func equalRecords(a, b []Record) bool {
 	y, _ := json.Marshal(b)
 	return bytes.Equal(x, y)
 }
+
+// build の印は `date -u +%Y-%m-%dT%H:%M:%SZ` で書くので、記録の時刻も同じ書式にする。
+func TestRecordTimesAreUTCSeconds(t *testing.T) {
+	now := newDefaultSink().now()
+	b, err := json.Marshal(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(b); len(got) != len(`"2026-11-29T07:00:00Z"`) || got[len(got)-2] != 'Z' {
+		t.Fatalf("got %s, want a UTC time without fractional seconds", got)
+	}
+}

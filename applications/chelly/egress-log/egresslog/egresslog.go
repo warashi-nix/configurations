@@ -30,7 +30,7 @@ type Record struct {
 	Answers []string  `json:"answers,omitempty"`
 }
 
-// Sink は記録の書き先。
+// Sink は記録の書き先。時刻は build の印と突き合わせるので UTC の秒にそろえる。
 type Sink struct {
 	mu   sync.Mutex
 	open func() (io.Writer, error)
@@ -41,7 +41,7 @@ type Sink struct {
 var defaultSink = newDefaultSink()
 
 func newDefaultSink() *Sink {
-	s := &Sink{now: time.Now}
+	s := &Sink{now: func() time.Time { return time.Now().UTC().Truncate(time.Second) }}
 	if path != "" {
 		s.open = func() (io.Writer, error) {
 			return os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)

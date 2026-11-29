@@ -14,6 +14,11 @@ let
   cfg = config.warashi.chelly.egressLog;
   chellyCfg = config.warashi.chelly;
   gvproxy = pkgs.callPackage ./package.nix { inherit (cfg) logPath; };
+  # build の通信は agent の通信と同じ VM の IP から出るので、build の期間を印で挟んで
+  # 許可リストの候補から外せるようにする。時刻は egresslog と同じ UTC の秒。
+  mark = event: ''
+    printf '{"time":"%s","proto":"mark","event":"${event}"}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>${escapeShellArg cfg.logPath}
+  '';
 in
 {
   options.warashi.chelly.egressLog = {
@@ -34,5 +39,9 @@ in
     ];
 
     warashi.chelly.podmanPackage = pkgs.podman.override { inherit gvproxy; };
+    warashi.chelly.buildHooks = {
+      before = mark "build-start";
+      after = mark "build-end";
+    };
   };
 }
