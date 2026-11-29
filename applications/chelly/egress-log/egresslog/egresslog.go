@@ -1,6 +1,6 @@
 // Package egresslog は guest から外へ出る通信の宛先を JSON Lines で追記する。
 //
-// 通信は変えない。TCP は dial した後の外向きの書き込みから ClientHello の SNI を読み、
+// 通信は変えない。TCP は guest の接続から読んだ bytes で ClientHello の SNI を読み、
 // UDP の 53 は書き込みごとに DNS の問い合わせの名前を読む。
 package egresslog
 
@@ -75,9 +75,10 @@ func (s *Sink) write(r Record) {
 	}
 }
 
-// TCP は dial 済みの外向きの接続を包み、閉じるか宛先の判定が付いた時点で 1 行書く。
-func TCP(outbound net.Conn) net.Conn {
-	return defaultSink.tcp(outbound)
+// TCP は dst へ dial 済みの guest の接続を包み、閉じるか SNI の判定が付いた時点で 1 行書く。
+// 外向きの接続を包まないのは、tcpproxy が *net.TCPConn のときだけ keepalive を設定するため。
+func TCP(guest net.Conn, dst net.Addr) net.Conn {
+	return defaultSink.tcp(guest, dst)
 }
 
 // UDP は外向きの UDP の flow を包み、最初の書き込みで 1 行書く。53 宛ては書き込みごとに
@@ -123,32 +124,34 @@ const maxClientHello = 16 << 10
 type tcpConn struct {
 	net.Conn
 	sink    *Sink
+	dst     net.Addr
 	started time.Time
 	mu      sync.Mutex
 	done    bool
 	buf     []byte
 }
 
-func (s *Sink) tcp(outbound net.Conn) net.Conn {
-	return &tcpConn{Conn: outbound, sink: s, started: s.now()}
+func (s *Sink) tcp(guest net.Conn, dst net.Addr) net.Conn {
+	return &tcpConn{Conn: guest, sink: s, dst: dst, started: s.now()}
 }
 
-func (c *tcpConn) Write(b []byte) (int, error) {
+func (c *tcpConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
 	c.mu.Lock()
 	if !c.done {
-		c.buf = append(c.buf, b...)
-		if sni, state := parseSNI(c.buf); state != helloIncomplete || len(c.buf) > maxClientHello {
+		c.buf = append(c.buf, b[:n]...)
+		if sni, state := parseSNI(c.buf); state != helloIncomplete || len(c.buf) > maxClientHello || err != nil {
 			c.emitLocked(sni)
 		}
 	}
 	c.mu.Unlock()
-	return c.Conn.Write(b)
+	return n, err
 }
 
 func (c *tcpConn) emitLocked(sni string) {
 	c.done = true
 	c.buf = nil
-	c.sink.write(Record{Time: c.started, Proto: "tcp", Dst: c.RemoteAddr().String(), SNI: sni})
+	c.sink.write(Record{Time: c.started, Proto: "tcp", Dst: c.dst.String(), SNI: sni})
 }
 
 func (c *tcpConn) flush() {
@@ -166,6 +169,7 @@ func (c *tcpConn) Close() error {
 
 // CloseRead と CloseWrite は tcpproxy の半閉じを保つために委ねる。
 func (c *tcpConn) CloseRead() error {
+	c.flush()
 	if r, ok := c.Conn.(closeReader); ok {
 		return r.CloseRead()
 	}
@@ -173,7 +177,6 @@ func (c *tcpConn) CloseRead() error {
 }
 
 func (c *tcpConn) CloseWrite() error {
-	c.flush()
 	if w, ok := c.Conn.(closeWriter); ok {
 		return w.CloseWrite()
 	}

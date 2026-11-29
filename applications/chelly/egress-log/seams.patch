@@ -43,7 +43,7 @@ index fbf52f1..9a88a73 100644
  		go handlePingRequest(s, r, localAddress, icmpHeader, pkt)
  	})
 diff --git a/pkg/services/forwarder/tcp.go b/pkg/services/forwarder/tcp.go
-index 6a1f548..8c6d968 100644
+index 6a1f548..57722a4 100644
 --- a/pkg/services/forwarder/tcp.go
 +++ b/pkg/services/forwarder/tcp.go
 @@ -7,6 +7,7 @@ import (
@@ -54,15 +54,15 @@ index 6a1f548..8c6d968 100644
  	"github.com/inetaf/tcpproxy"
  	log "github.com/sirupsen/logrus"
  	"gvisor.dev/gvisor/pkg/tcpip"
-@@ -50,6 +51,8 @@ func TCP(s *stack.Stack, nat map[tcpip.Address]tcpip.Address, natLock *sync.Mute
- 			return
+@@ -68,7 +69,7 @@ func TCP(s *stack.Stack, nat map[tcpip.Address]tcpip.Address, natLock *sync.Mute
+ 				return outbound, nil
+ 			},
  		}
+-		remote.HandleConn(gonet.NewTCPConn(&wq, ep))
++		remote.HandleConn(egresslog.TCP(gonet.NewTCPConn(&wq, ep), outbound.RemoteAddr()))
+ 	})
+ }
  
-+		outbound = egresslog.TCP(outbound)
-+
- 		var wq waiter.Queue
- 		ep, tcpErr := r.CreateEndpoint(&wq)
- 		r.Complete(false)
 diff --git a/pkg/services/forwarder/udp.go b/pkg/services/forwarder/udp.go
 index 1269449..f3355d8 100644
 --- a/pkg/services/forwarder/udp.go

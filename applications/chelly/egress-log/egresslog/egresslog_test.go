@@ -16,10 +16,19 @@ import (
 type fakeConn struct {
 	net.Conn
 	remote  net.Addr
+	reads   [][]byte
 	written bytes.Buffer
 	closed  bool
 }
 
+func (c *fakeConn) Read(b []byte) (int, error) {
+	if len(c.reads) == 0 {
+		return 0, io.EOF
+	}
+	n := copy(b, c.reads[0])
+	c.reads = c.reads[1:]
+	return n, nil
+}
 func (c *fakeConn) Write(b []byte) (int, error) { return c.written.Write(b) }
 func (c *fakeConn) Close() error                { c.closed = true; return nil }
 func (c *fakeConn) RemoteAddr() net.Addr        { return c.remote }
@@ -73,22 +82,35 @@ func clientHello(t *testing.T, serverName string) []byte {
 
 var tcpDst = &net.TCPAddr{IP: net.ParseIP("203.0.113.1"), Port: 443}
 
+// guestConn は guest が書いた bytes を 1 回の Read に 1 つずつ返す。
+func guestConn(chunks ...[]byte) *fakeConn {
+	return &fakeConn{remote: &net.TCPAddr{IP: net.ParseIP("192.168.127.2"), Port: 40000}, reads: chunks}
+}
+
+func readAll(t *testing.T, c net.Conn) []byte {
+	t.Helper()
+	b, err := io.ReadAll(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
 func TestTCPRecordsSNIWithoutChangingTheBytes(t *testing.T) {
 	sink, out := newTestSink()
-	outbound := &fakeConn{remote: tcpDst}
 	hello := clientHello(t, "api.example.com")
-
-	c := sink.tcp(outbound)
+	var chunks [][]byte
 	for i := range hello {
-		if _, err := c.Write(hello[i : i+1]); err != nil {
-			t.Fatal(err)
-		}
+		chunks = append(chunks, hello[i:i+1])
 	}
-	_, _ = c.Write([]byte("rest"))
+	chunks = append(chunks, []byte("rest"))
+
+	c := sink.tcp(guestConn(chunks...), tcpDst)
+	got := readAll(t, c)
 	_ = c.Close()
 
-	if !bytes.Equal(outbound.written.Bytes(), append(hello, "rest"...)) {
-		t.Fatal("outbound bytes differ from what the guest wrote")
+	if !bytes.Equal(got, append(hello, "rest"...)) {
+		t.Fatal("bytes read through the wrapper differ from what the guest wrote")
 	}
 	want := []Record{{Time: started, Proto: "tcp", Dst: "203.0.113.1:443", SNI: "api.example.com"}}
 	if got := records(t, out); !equalRecords(got, want) {
@@ -98,10 +120,9 @@ func TestTCPRecordsSNIWithoutChangingTheBytes(t *testing.T) {
 
 func TestTCPRecordsDestinationOfNonTLS(t *testing.T) {
 	sink, out := newTestSink()
-	c := sink.tcp(&fakeConn{remote: tcpDst})
+	c := sink.tcp(guestConn([]byte("GET / HTTP/1.1\r\n"), []byte("Host: example.com\r\n\r\n")), tcpDst)
 
-	_, _ = c.Write([]byte("GET / HTTP/1.1\r\n"))
-	_, _ = c.Write([]byte("Host: example.com\r\n\r\n"))
+	_ = readAll(t, c)
 	_ = c.Close()
 
 	want := []Record{{Time: started, Proto: "tcp", Dst: "203.0.113.1:443"}}
@@ -110,11 +131,24 @@ func TestTCPRecordsDestinationOfNonTLS(t *testing.T) {
 	}
 }
 
-func TestTCPRecordsOnCloseWhenTheGuestNeverWrites(t *testing.T) {
+func TestTCPRecordsWhenTheGuestClosesWithoutWriting(t *testing.T) {
 	sink, out := newTestSink()
-	c := sink.tcp(&fakeConn{remote: tcpDst})
+	c := sink.tcp(guestConn(), tcpDst)
 
-	_ = c.(closeWriter).CloseWrite()
+	_ = readAll(t, c)
+	_ = c.(closeReader).CloseRead()
+	_ = c.Close()
+
+	want := []Record{{Time: started, Proto: "tcp", Dst: "203.0.113.1:443"}}
+	if got := records(t, out); !equalRecords(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestTCPRecordsOnCloseBeforeTheGuestWrites(t *testing.T) {
+	sink, out := newTestSink()
+	c := sink.tcp(guestConn(), tcpDst)
+
 	_ = c.Close()
 
 	want := []Record{{Time: started, Proto: "tcp", Dst: "203.0.113.1:443"}}
@@ -125,10 +159,11 @@ func TestTCPRecordsOnCloseWhenTheGuestNeverWrites(t *testing.T) {
 
 func TestTCPGivesUpOnAnOversizedHello(t *testing.T) {
 	sink, out := newTestSink()
-	c := sink.tcp(&fakeConn{remote: tcpDst})
+	c := sink.tcp(guestConn([]byte{recordTypeHandshake, 3, 1, 0xff, 0xff}, make([]byte, maxClientHello)), tcpDst)
 
-	_, _ = c.Write([]byte{recordTypeHandshake, 3, 1, 0xff, 0xff})
-	_, _ = c.Write(make([]byte, maxClientHello))
+	buf := make([]byte, 2*maxClientHello)
+	_, _ = c.Read(buf)
+	_, _ = c.Read(buf)
 	if got := records(t, out); len(got) != 1 || got[0].SNI != "" {
 		t.Fatalf("got %+v, want one record without SNI", got)
 	}
