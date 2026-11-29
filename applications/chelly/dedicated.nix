@@ -38,6 +38,7 @@ let
     escapeShellArgs ([ cfg.workspaces ] ++ attrValues handoffSources)
   }";
   sessionMessaging = pkgs.callPackage ./session-messaging.nix { };
+  buildHooks = import ./build-hooks.nix { inherit lib; };
   # --handoff NAME で同じ名前の clone を集める。共有範囲は専用領域だけなので、走査もその中に閉じる。
   handoffSession = pkgs.callPackage ./handoff-session/package.nix {
     inherit (cfg) workspaces;
@@ -55,7 +56,7 @@ let
       __complete | __completeNoDesc) ;;
       *) ${getExe sessionMessaging.anchor} ;;
     esac
-    exec ${getExe handoffSession} "$@"
+    ${buildHooks.wrap cfg.buildHooks (getExe handoffSession)}
   '';
   completions = pkgs.callPackage ./completions.nix { chelly = cfg.package; };
   wrapper = pkgs.symlinkJoin {

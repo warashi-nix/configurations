@@ -199,6 +199,7 @@
                 hestia-alert-rules = pkgs.callPackage ./hosts/hestia/alert-rules/check.nix { };
                 claude-extra-settings = pkgs.callPackage ./applications/claude/extra-settings-test.nix { };
                 chelly-session-messaging = pkgs.callPackage ./applications/chelly/session-messaging-test.nix { };
+                chelly-build-hooks = pkgs.callPackage ./applications/chelly/build-hooks-test.nix { };
                 chelly-go-proxy = pkgs.callPackage ./applications/chelly/go-proxy/package.nix { };
                 chelly-gvproxy-egress-log = pkgs.callPackage ./applications/chelly/egress-log/package.nix {
                   logPath = "/tmp/chelly-egress.log";

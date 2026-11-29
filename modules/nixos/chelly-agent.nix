@@ -7,6 +7,7 @@
 }:
 let
   cfg = config.warashi.chelly-agent;
+  buildHooks = import ../../applications/chelly/build-hooks.nix { inherit lib; };
   username = "chelly-agent";
   home = "/var/lib/chelly-agent";
   workspaces = "/srv/chelly-workspaces";
@@ -175,7 +176,7 @@ let
       # 打っても runner の cwd の判定を通るよう、先に領域に入る。
       --handoff) cd -- ${workspaces} ;;
     esac
-    exec ${config.security.wrapperDir}/sudo -n -H -u ${username} -- ${lib.getExe runner} "$@"
+    ${buildHooks.wrap cfg.buildHooks "${config.security.wrapperDir}/sudo -n -H -u ${username} -- ${lib.getExe runner}"}
   '';
   launcher = pkgs.symlinkJoin {
     name = "chelly";
@@ -197,6 +198,7 @@ in
         No model credentials are supplied by default.
       '';
     };
+    buildHooks = buildHooks.option;
     runArgs = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       default = [ ];

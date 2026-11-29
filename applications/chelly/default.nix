@@ -39,6 +39,7 @@ in
       description = "Package for Chelly.";
       default = inputs.chelly.packages.${pkgs.stdenv.hostPlatform.system}.chelly;
     };
+    buildHooks = (import ./build-hooks.nix { inherit lib; }).option;
     podmanPackage = mkOption {
       type = types.package;
       description = ''
