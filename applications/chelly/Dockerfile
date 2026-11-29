@@ -12,6 +12,7 @@ RUN rm -f /etc/apt/apt.conf.d/docker-clean; \
     echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' > /etc/apt/apt.conf.d/keep-cache
 
 # apt-get update と install を1レイヤーにまとめ、--mount=type=cache を利用
+# zstd は Claude Code の install.sh が圧縮版の本体を選ぶのに要る。無いと非圧縮の約 2.8 倍を取る。
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -27,6 +28,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     bash \
     jq \
     xz-utils \
+    zstd \
     podman-compose \
     podman-docker \
     uidmap \
