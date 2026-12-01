@@ -1337,11 +1337,11 @@
     "transient": {
       "flake": false,
       "locked": {
-        "lastModified": 1795261215,
-        "narHash": "sha256-6kRGJkYmRwHXQkjFqSHA1UUrrQ+Ljqcjjqs/O7/WKkI=",
+        "lastModified": 1796051411,
+        "narHash": "sha256-izFEAK7VpZiWmmhtjID/ctojrqi5Fho/fCmDcTzf278=",
         "owner": "magit",
         "repo": "transient",
-        "rev": "168066e21e77edf5b14d30ebf8b0d81bc710c352",
+        "rev": "c2f20c45e7c2aee97d7279f287e8a6ad798a2cfd",
         "type": "github"
       },
       "original": {
