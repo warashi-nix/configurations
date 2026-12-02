@@ -1405,11 +1405,11 @@
     "vertico": {
       "flake": false,
       "locked": {
-        "lastModified": 1795867035,
-        "narHash": "sha256-mETrlDUPB8rlgKANdydsGRQk+FmZoWCYJOOv22u+Rrg=",
+        "lastModified": 1796141578,
+        "narHash": "sha256-TeXcOikoNXPD3ksVydLABLhBnXQj3cdRG6pzztQMmXo=",
         "owner": "minad",
         "repo": "vertico",
-        "rev": "927a310c084cefba91bfe7abea71668ba0d557a7",
+        "rev": "9ab32eb91b55a07ab5c72d53578f3970a265fe95",
         "type": "github"
       },
       "original": {
