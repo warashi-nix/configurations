@@ -69,6 +69,10 @@
       url = "github:Warashi/locdog";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    microvm = {
+      url = "github:microvm-nix/microvm.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     my-emacs = {
       url = "path:./applications/emacs/twist";
       inputs = {
@@ -240,6 +244,9 @@
               }
               // lib.optionalAttrs (system == self.nixosConfigurations.hestia.pkgs.stdenv.hostPlatform.system) {
                 chelly-agent-config = pkgs.callPackage ./applications/chelly/agent-checks.nix {
+                  hestiaSystem = self.nixosConfigurations.hestia;
+                };
+                chelly-vm-config = pkgs.callPackage ./modules/nixos/chelly-vm/checks.nix {
                   hestiaSystem = self.nixosConfigurations.hestia;
                 };
               }
