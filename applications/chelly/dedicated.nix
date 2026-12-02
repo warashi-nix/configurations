@@ -48,8 +48,11 @@ let
   };
   # handoff clone の mount 元は NixOS の runner と同じく起動のたびに用意する。podman は
   # bind mount の元を作らず、chelly-handoff remove が clone とその親を消すため。
+  wrapperEnv = concatStrings (
+    mapAttrsToList (name: value: "export ${name}=${escapeShellArg value}\n") cfg.wrapperEnv
+  );
   script = pkgs.writeShellScriptBin "chelly" ''
-    ${mkHandoffSources}
+    ${wrapperEnv}${mkHandoffSources}
     # 補完のたびに Podman machine へ問い合わせない。
     case "''${1:-}" in
       __complete | __completeNoDesc) ;;
@@ -79,16 +82,15 @@ in
         ディレクトリと一致させる。
       '';
     };
+    wrapperEnv = mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+      internal = true;
+      description = "Environment the chelly wrapper exports before anything calls podman.";
+    };
   };
 
   config = mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = isDarwin;
-        message = "warashi.chelly は macOS 用。NixOS では warashi.chelly-agent を使う";
-      }
-    ];
-
     sops.secrets.chelly-agent-dotenv = { };
 
     warashi.chelly = {

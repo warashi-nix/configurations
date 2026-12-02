@@ -45,6 +45,26 @@ let
     pkgs = hestiaPkgs;
     hostHomeModule = { };
   };
+  vmUri = "ssh://warashi@10.231.0.2/run/user/1000/podman/podman.sock";
+  vmIdentity = "/home/warashi/.ssh/chelly-vm";
+  linuxRemoteChellyHome = chellyHomeConfig {
+    pkgs = hestiaPkgs;
+    hostHomeModule = {
+      warashi.chelly = {
+        enable = true;
+        uid = 1000;
+        gid = 100;
+        remote = {
+          uri = vmUri;
+          identity = vmIdentity;
+        };
+      };
+    };
+  };
+  findWrapper =
+    home: lib.findFirst (package: (package.name or "") == "chelly-wrapper") null home.home.packages;
+  # home-manager の config は assertion が落ちていると読んだ時点で throw する。
+  evaluates = home: (builtins.tryEval home.warashi.chelly.enable).success;
 
   tests = lib.runTests {
     test-mac-selects-podman = {
@@ -316,6 +336,62 @@ let
         pid = [ "--pid=container:chelly-pid" ];
         sockets = [ "--volume=chelly-messaging:/run/chelly/cc-socks:U" ];
         anchor = true;
+      };
+    };
+    # 本人の podman は host のまま使えるよう、専用入口から呼ぶ podman だけを guest に向ける。
+    test-linux-remote-wrapper-targets-vm-only = {
+      expr =
+        let
+          text = (findWrapper linuxRemoteChellyHome).script.text;
+          exports = lib.filter (lib.hasPrefix "export CONTAINER_") (lib.splitString "\n" text);
+        in
+        {
+          inherit exports;
+          exportsFirst = lib.hasPrefix "#!${hestiaPkgs.runtimeShell}\nexport CONTAINER_" text;
+          ownerPodmanConfig = linuxRemoteChellyHome.services.podman.enable;
+          podman = installsPodman linuxRemoteChellyHome;
+          macExports = lib.hasInfix "CONTAINER_" (findWrapper darwinChellyHome).script.text;
+        };
+      expected = {
+        exports = [
+          "export CONTAINER_HOST=${lib.escapeShellArg vmUri}"
+          "export CONTAINER_SSHKEY=${lib.escapeShellArg vmIdentity}"
+        ];
+        exportsFirst = true;
+        ownerPodmanConfig = false;
+        podman = true;
+        macExports = false;
+      };
+    };
+    # guest の mem はコンテナの --memory の合計より小さい。OOM で podman や sshd が落ちると
+    # host から guest に入れなくなるので、agent を先に選ばせる。
+    test-linux-remote-agents-are-oom-victims-first = {
+      expr = {
+        linux = lib.filter (lib.hasPrefix "--oom-score-adj=") linuxRemoteChellyHome.warashi.chelly.runtime_options.podman.run;
+        mac = lib.filter (lib.hasPrefix "--oom-score-adj=") macRunArgs;
+      };
+      expected = {
+        linux = [ "--oom-score-adj=1000" ];
+        mac = [ ];
+      };
+    };
+    test-linux-chelly-requires-remote-vm = {
+      expr = {
+        withoutRemote = evaluates (chellyHomeConfig {
+          pkgs = hestiaPkgs;
+          hostHomeModule = {
+            warashi.chelly = {
+              enable = true;
+              uid = 1000;
+              gid = 100;
+            };
+          };
+        });
+        withRemote = evaluates linuxRemoteChellyHome;
+      };
+      expected = {
+        withoutRemote = false;
+        withRemote = true;
       };
     };
     test-mac-dedicated-wrapper-ships-completions = {
