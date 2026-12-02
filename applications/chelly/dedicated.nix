@@ -1,9 +1,7 @@
 # chelly を、本人の環境・権限から分離した VM の中で動かす専用構成にする。
-# VM は podman-machine.nix が用意する。VM に共有する専用領域と、そこに置く
-# 設定 bundle の実体、専用入口 chelly をここで持つ。
-#
-# NixOS (hestia) は別の OS ユーザーを境界にし、modules/nixos/chelly-agent.nix が
-# 専用入口 chelly を足す。
+# VM は macOS では podman-machine.nix、Linux では modules/nixos/chelly-vm が用意し、
+# Linux の接続は remote.nix が持つ。VM に共有する専用領域と、そこに置く設定 bundle の
+# 実体、専用入口 chelly をここで持つ。
 #
 {
   config,
