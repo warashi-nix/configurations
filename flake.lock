@@ -159,11 +159,11 @@
     "corfu": {
       "flake": false,
       "locked": {
-        "lastModified": 1793549679,
-        "narHash": "sha256-JXn4fD3hX8n2/ICs3JkqiZTyvGBjVA87vNZN4APLKyc=",
+        "lastModified": 1796141733,
+        "narHash": "sha256-ZYUDI9IBVKr3WOWl0fkWhJMnDPYZ5A+B94rvAd9NogU=",
         "owner": "minad",
         "repo": "corfu",
-        "rev": "15fed49c97bf6b2436641714ae15bbd2f3e37b77",
+        "rev": "af957ae36f7cc9726aa7fe51d37e5d4643e8854a",
         "type": "github"
       },
       "original": {
