@@ -8,14 +8,14 @@
 {
   vim = {
     pname = "vim";
-    version = "a38b52ee4e25bc70a1721fc9a47a6221784caf08";
+    version = "f8e303cad58a7d3ff81e578456a4754852546315";
     src = fetchFromGitHub {
       owner = "vim";
       repo = "vim";
-      rev = "a38b52ee4e25bc70a1721fc9a47a6221784caf08";
+      rev = "f8e303cad58a7d3ff81e578456a4754852546315";
       fetchSubmodules = false;
-      sha256 = "sha256-AuVGsSmTLTjZ/THR2/vbDPwSermipfpe40UHUcf9CIE=";
+      sha256 = "sha256-wc8zIMPcKXCmDkJ620T3Hs58k7nV0P1MmpGNs/ExKIs=";
     };
-    date = "2026-11-30";
+    date = "2026-12-01";
   };
 }
