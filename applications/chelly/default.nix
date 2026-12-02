@@ -26,6 +26,7 @@ in
     ./egress-log
     ./go-proxy
     ./handoff-repos.nix
+    ./podman-machine.nix
   ];
 
   options.warashi.chelly = {
