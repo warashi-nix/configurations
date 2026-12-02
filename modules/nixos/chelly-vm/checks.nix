@@ -115,6 +115,16 @@ let
         podman = true;
       };
     };
+    # agent は guest の本人の uid で書くので、virtiofs で見せる作業領域も本人が持つ。
+    test-workspaces-belong-to-owner = {
+      expr = lib.elem "d /srv/chelly-workspaces 0700 warashi users - -" enabled.systemd.tmpfiles.rules;
+      expected = true;
+    };
+    # 本人の専用入口が、guest の rootless podman に入る。
+    test-owner-chelly-targets-guest-podman = {
+      expr = enabled.home-manager.users.warashi.warashi.chelly.remote.uri;
+      expected = "ssh://warashi@10.231.0.2/run/user/1000/podman/podman.sock";
+    };
     # image・named volume・会話は VM を作り直しても残す。
     test-guest-keeps-podman-storage = {
       expr = map (volume: volume.mountPoint) guest.microvm.volumes;

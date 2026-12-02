@@ -60,6 +60,12 @@ in
         }
       ];
 
+      systemd.tmpfiles.rules = [
+        "d ${workspaces} 0700 ${owner} ${config.users.users.${owner}.group} - -"
+      ];
+      home-manager.users.${owner}.warashi.chelly.remote.uri =
+        "ssh://${owner}@${guestAddress}/run/user/${toString cfg.ownerUid}/podman/podman.sock";
+
       systemd.network.networks."40-chelly-vm" = {
         matchConfig.Name = tap;
         address = [ "${hostAddress}/${toString prefixLength}" ];
