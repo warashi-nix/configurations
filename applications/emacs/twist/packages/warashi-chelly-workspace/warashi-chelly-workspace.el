@@ -39,8 +39,7 @@
       "~/chelly-workspaces/"
     "/srv/chelly-workspaces/")
   "専用 clone の作業領域。Nix の `warashi.chelly.workspaces' と同じ既定。
-NixOS では chelly-agent runner の作業領域、macOS では Podman machine に
-共有するディレクトリ。"
+Linux では chelly VM、macOS では Podman machine に共有するディレクトリ。"
   :type 'directory)
 
 (defun warashi-chelly-workspace--root ()

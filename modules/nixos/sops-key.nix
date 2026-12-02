@@ -6,7 +6,7 @@ let
 in
 {
   # home-manager の sops はログインユーザーの権限で system と同じ鍵を読むので、
-  # root 専用にはできない。chelly-agent など他のユーザーには読ませない。
+  # root 専用にはできない。他のユーザーには読ませない。
   # 鍵の生成は最初の 1 回だけで書き込みは要らないため、write も落とす。
   # ディレクトリをログインユーザー所有にすると、root 所有の key.txt が
   # systemd-tmpfiles に unsafe path transition として拒否されるので root に残す。

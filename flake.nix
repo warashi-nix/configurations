@@ -243,9 +243,6 @@
                 };
               }
               // lib.optionalAttrs (system == self.nixosConfigurations.hestia.pkgs.stdenv.hostPlatform.system) {
-                chelly-agent-config = pkgs.callPackage ./applications/chelly/agent-checks.nix {
-                  hestiaSystem = self.nixosConfigurations.hestia;
-                };
                 chelly-vm-config = pkgs.callPackage ./modules/nixos/chelly-vm/checks.nix {
                   hestiaSystem = self.nixosConfigurations.hestia;
                 };

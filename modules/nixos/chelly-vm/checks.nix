@@ -5,38 +5,27 @@
 }:
 let
   hestia = hestiaSystem.config;
-  enabled =
-    (hestiaSystem.extendModules {
-      modules = [
-        {
-          warashi.chelly-vm = {
-            enable = lib.mkForce true;
-            authorizedKeys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChellyVmCheckKey check" ];
-          };
-        }
-      ];
-    }).config;
-  vm = enabled.microvm.vms.chelly;
+  vm = hestia.microvm.vms.chelly;
   guest = vm.config.config;
   shares = lib.listToAttrs (
     map (share: lib.nameValuePair share.mountPoint share) guest.microvm.shares
   );
   tap = lib.head guest.microvm.interfaces;
   tests = lib.runTests {
-    # 有効にするまで、VM を宣言しないホストと同じく microvm の host 機能を入れない。
-    test-disabled-adds-no-vm-host = {
+    # 境界は VM だけにする。host で agent を動かす専用ユーザーと nix の proxy は持たない。
+    test-host-runs-no-agent-outside-vm = {
       expr = {
-        host = hestia.microvm.host.enable;
-        vms = lib.attrNames hestia.microvm.vms;
+        agent = hestia.users.users ? chelly-agent;
+        proxy = hestia.users.users ? chelly-nix-proxy;
       };
       expected = {
-        host = false;
-        vms = [ ];
+        agent = false;
+        proxy = false;
       };
     };
     test-vm-starts-with-host = {
       expr = {
-        host = enabled.microvm.host.enable;
+        host = hestia.microvm.host.enable;
         autostart = vm.autostart;
       };
       expected = {
@@ -86,6 +75,16 @@ let
         };
       };
     };
+    # podman は guest の中で bind mount の元を探すので、本人の専用入口が mount する host の
+    # path は VM に共有した領域の中に限る。
+    test-agent-mount-sources-are-shared-with-vm = {
+      expr = lib.filter (
+        mount:
+        lib.hasPrefix "/" mount
+        && !(lib.any (share: lib.hasPrefix "${share.source}/" mount) guest.microvm.shares)
+      ) hestia.home-manager.users.warashi.warashi.chelly.settings.additional_mounts;
+      expected = [ ];
+    };
     # root の virtiofsd が file handle で共有の外へ届かないようにする。
     test-virtiofsd-stays-inside-shares = {
       expr = guest.microvm.virtiofsd.inodeFileHandles;
@@ -95,7 +94,7 @@ let
     test-guest-traffic-uses-host-tap = {
       expr = {
         inherit (tap) type id;
-        hostAddress = enabled.systemd.network.networks."40-chelly-vm".address;
+        hostAddress = hestia.systemd.network.networks."40-chelly-vm".address;
       };
       expected = {
         type = "tap";
@@ -117,12 +116,12 @@ let
     };
     # agent は guest の本人の uid で書くので、virtiofs で見せる作業領域も本人が持つ。
     test-workspaces-belong-to-owner = {
-      expr = lib.elem "d /srv/chelly-workspaces 0700 warashi users - -" enabled.systemd.tmpfiles.rules;
+      expr = lib.elem "d /srv/chelly-workspaces 0700 warashi users - -" hestia.systemd.tmpfiles.rules;
       expected = true;
     };
     # 本人の専用入口が、guest の rootless podman に入る。
     test-owner-chelly-targets-guest-podman = {
-      expr = enabled.home-manager.users.warashi.warashi.chelly.remote.uri;
+      expr = hestia.home-manager.users.warashi.warashi.chelly.remote.uri;
       expected = "ssh://warashi@10.231.0.2/run/user/1000/podman/podman.sock";
     };
     # image・named volume・会話は VM を作り直しても残す。
@@ -144,7 +143,9 @@ let
           }
         ];
         password = false;
-        keys = [ "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChellyVmCheckKey check" ];
+        keys = [
+          "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINOGyCxmjFL6+imx+jKueQrItNbKqWsjXjh3TFkUXJps chelly-vm"
+        ];
       };
     };
   };

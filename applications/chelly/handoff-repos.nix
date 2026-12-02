@@ -1,6 +1,6 @@
 # コンテナ内の ~/ghq 配下には chelly-handoff の clone 単体だけを mount する。
 # ~/ghq の親を mount すると、コンテナ内で ghq get した clone が handoff の管理外のまま
-# 専用領域に残る。macOS の dedicated.nix と NixOS の chelly-agent がこの値を読む。
+# 専用領域に残る。dedicated.nix がこの値を読む。
 { lib, ... }:
 with lib;
 {

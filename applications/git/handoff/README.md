@@ -65,8 +65,8 @@ trusted rule origin, line, and pattern. A successful check prints fixed
 ## `chelly-handoff`
 
 `chelly-handoff` moves Git bundles between the owner's repository and a named
-clone owned by the dedicated `chelly-agent` account (on NixOS) or placed in the
-directory shared with the dedicated Podman machine (on macOS). Review and integration are
+clone placed in the directory shared with the chelly VM (on Linux) or the
+dedicated Podman machine (on macOS). Review and integration are
 ordinary Git operations on a remote-tracking branch, so Magit or any Git client
 can show the diff, cherry-pick the whole `BASE..handoff-ID/branch` range in
 one step, or merge with the owner's usual signing configuration. The command keeps no state file: the remote `handoff-ID` in

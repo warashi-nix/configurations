@@ -39,7 +39,12 @@ in
       };
       # guest の mem は各コンテナの --memory の合計より小さい。podman や sshd が OOM で落ちると
       # host から guest に入れなくなるので、agent を先に選ばせる。
-      runtime_options.podman.run = [ "--oom-score-adj=1000" ];
+      runtime_options.podman.run = [
+        "--oom-score-adj=1000"
+        # guest の / は tmpfs で、既定の journald は agent の出力を丸ごと guest のメモリに積む。
+        # 会話は claude-state に残り、attach は log driver に依らず通る。
+        "--log-driver=none"
+      ];
     };
   };
 }

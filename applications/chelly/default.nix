@@ -33,7 +33,7 @@ in
   options.warashi.chelly = {
     enable = mkOption {
       type = types.bool;
-      description = "Enable Chelly options. NixOS hosts use warashi.chelly-agent instead.";
+      description = "Enable Chelly options. Linux hosts also need warashi.chelly-vm.";
       default = pkgs.stdenv.hostPlatform.isDarwin;
     };
     package = mkOption {

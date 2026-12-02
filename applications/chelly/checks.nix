@@ -75,19 +75,37 @@ let
       expr = installsPodman darwinChellyHome;
       expected = true;
     };
-    # NixOS では chelly-agent が唯一の入口なので、本人の home には chelly を置かない。
-    test-linux-home-has-no-chelly = {
+    # Linux では chelly VM を持つホストだけが chelly を有効にする。
+    test-linux-home-has-no-chelly-by-default = {
       expr = {
         package = installsPackage "chelly" linuxChellyHome;
         podman = installsPodman linuxChellyHome;
         config = linuxChellyHome.xdg.configFile ? "chelly/config.toml";
-        hestia = linuxHome.xdg.configFile ? "chelly/config.toml";
       };
       expected = {
         package = false;
         podman = false;
         config = false;
-        hestia = false;
+      };
+    };
+    # hestia の本人の専用入口は、handoff で作った鍵で chelly VM の podman に入り、
+    # guest の本人と同じ uid の image で agent を動かす。
+    test-hestia-runs-chelly-in-vm = {
+      expr = {
+        exports = lib.filter (lib.hasPrefix "export CONTAINER_") (
+          lib.splitString "\n" (findWrapper linuxHome).script.text
+        );
+        build = lib.filter (lib.hasPrefix "--build-arg=") linuxHome.warashi.chelly.runtime_options.podman.build;
+      };
+      expected = {
+        exports = [
+          "export CONTAINER_HOST=${lib.escapeShellArg vmUri}"
+          "export CONTAINER_SSHKEY=${lib.escapeShellArg vmIdentity}"
+        ];
+        build = [
+          "--build-arg=UID=1000"
+          "--build-arg=GID=100"
+        ];
       };
     };
     test-mac-does-not-install-podman-with-homebrew = {
@@ -374,6 +392,22 @@ let
         linux = [ "--oom-score-adj=1000" ];
         mac = [ ];
       };
+    };
+    # guest の / は tmpfs なので、journald に写した agent の出力は guest のメモリに積もる。
+    test-linux-remote-agents-do-not-log-to-guest-journal = {
+      expr = {
+        linux = lib.filter (lib.hasPrefix "--log-driver=") linuxRemoteChellyHome.warashi.chelly.runtime_options.podman.run;
+        mac = lib.filter (lib.hasPrefix "--log-driver=") macRunArgs;
+      };
+      expected = {
+        linux = [ "--log-driver=none" ];
+        mac = [ ];
+      };
+    };
+    # hestia の guest の volume は NVMe にあるので、コンテナの /tmp は size 付きの tmpfs にする。
+    test-hestia-agents-keep-tmp-in-memory = {
+      expr = lib.filter (lib.hasPrefix "--tmpfs=/tmp:") linuxHome.warashi.chelly.runtime_options.podman.run;
+      expected = [ "--tmpfs=/tmp:rw,exec,nosuid,nodev,size=4g,mode=1777" ];
     };
     test-linux-chelly-requires-remote-vm = {
       expr = {

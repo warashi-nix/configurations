@@ -76,7 +76,7 @@ in
         if isDarwin then "${config.home.homeDirectory}/chelly-workspaces" else "/srv/chelly-workspaces";
       description = ''
         chelly-handoff が専用 clone を置く領域。
-        NixOS では chelly-agent runner の作業領域、macOS では Podman machine に共有する
+        Linux では modules/nixos/chelly-vm、macOS では Podman machine が VM に共有する
         ディレクトリと一致させる。
       '';
     };
