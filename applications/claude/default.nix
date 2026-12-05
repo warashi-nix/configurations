@@ -156,7 +156,7 @@ in
         outputStyle = "grilling";
         preferredNotifChannel = "terminal_bell";
         prefersReducedMotion = true;
-        promptSuggestionEnabled = false;
+        promptSuggestionEnabled = true;
         respondToBashCommands = false;
         showClearContextOnPlanAccept = true;
         spinnerTipsEnabled = false;
