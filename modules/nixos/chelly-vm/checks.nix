@@ -11,6 +11,7 @@ let
     map (share: lib.nameValuePair share.mountPoint share) guest.microvm.shares
   );
   tap = lib.head guest.microvm.interfaces;
+  isolation = hestia.networking.nftables.tables.chelly-vm-isolation;
   tests = lib.runTests {
     # 境界は VM だけにする。host で agent を動かす専用ユーザーと nix の proxy は持たない。
     test-host-runs-no-agent-outside-vm = {
@@ -100,6 +101,31 @@ let
         type = "tap";
         id = "vm-chelly";
         hostAddress = [ "10.231.0.1/30" ];
+      };
+    };
+    # guest から host へは名前解決だけ、LAN へは何も新しく繋がせない。
+    test-guest-reaches-neither-host-nor-lan = {
+      expr = {
+        inherit (isolation) family;
+        rules = map (rule: lib.hasInfix rule isolation.content) [
+          ''iifname "vm-chelly" ct state established,related return''
+          ''iifname "vm-chelly" meta l4proto { tcp, udp } th dport 53 return''
+          ''iifname "vm-chelly" ct status dnat return''
+          ''iifname "vm-chelly" counter drop''
+          ''iifname "vm-chelly" ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } counter drop''
+          ''iifname "vm-chelly" ip6 daddr { fc00::/7, fe80::/10 } counter drop''
+        ];
+      };
+      expected = {
+        family = "inet";
+        rules = [
+          true
+          true
+          true
+          true
+          true
+          true
+        ];
       };
     };
     # virtiofs は uid をそのまま見せるので、host の本人と同じ uid で clone を書く。

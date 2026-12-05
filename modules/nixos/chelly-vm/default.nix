@@ -81,6 +81,27 @@ in
         allowedUDPPorts = [ 53 ];
         allowedTCPPorts = [ 53 ];
       };
+      # firewall の全 interface 共通の許可(sshd など)は tap にも効くので、別の table で先に
+      # 落とす。nftables は table ごとに判定し、どれかの drop で止まる。宛先を書き換えた通信
+      # (記録の DNS の redirect など)は書き換えた側が許すものとして通す。
+      networking.nftables.tables.chelly-vm-isolation = {
+        family = "inet";
+        content = ''
+          chain input {
+            type filter hook input priority filter - 1; policy accept;
+            iifname "${tap}" ct state established,related return
+            iifname "${tap}" meta l4proto { tcp, udp } th dport 53 return
+            iifname "${tap}" ct status dnat return
+            iifname "${tap}" counter drop
+          }
+
+          chain forward {
+            type filter hook forward priority filter - 1; policy accept;
+            iifname "${tap}" ip daddr { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } counter drop
+            iifname "${tap}" ip6 daddr { fc00::/7, fe80::/10 } counter drop
+          }
+        '';
+      };
 
       microvm.vms.chelly.config = {
         system.stateVersion = config.system.stateVersion;
