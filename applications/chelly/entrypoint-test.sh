@@ -32,6 +32,15 @@ extract_file /etc/chelly/AGENTS.md "${work}/container-instructions"
 grep -Fxq 'RUN ln -s /etc/chelly/AGENTS.md /etc/claude-code/CLAUDE.md' "${dockerfile}"
 chmod +x "${entrypoint}"
 
+# agent が書ける ~/.claude の volume ではなく image の managed settings で、外へ出る機能を止める。
+extract_file /etc/claude-code/managed-settings.json "${work}/managed-settings.json"
+jq -e '
+  (.permissions.deny | index("WebFetch")) != null
+  and .disableClaudeAiConnectors == true
+  and .enableArtifact == false
+  and .env.DISABLE_AUTOUPDATER == "1"
+' "${work}/managed-settings.json" >/dev/null
+
 expect_output() {
 	if [ "$(cat "$1")" != "$2" ]; then
 		printf 'Unexpected output in %s; expected:\n%s\nActual:\n' "$1" "$2" >&2

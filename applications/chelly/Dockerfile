@@ -231,6 +231,22 @@ EOF
 
 RUN ln -s /etc/chelly/AGENTS.md /etc/claude-code/CLAUDE.md
 
+# agent は ~/.claude の volume を書き換えられるので、外へ出る機能は image の managed settings で止める。
+# 運用テレメトリは DISABLE_TELEMETRY で止めると feature flag の取得まで止まり advisor などが使えなく
+# なるため、ここでは止めず egress の許可リストに入れないことで落とす。
+COPY --chmod=0644 <<'EOF' /etc/claude-code/managed-settings.json
+{
+  "permissions": {
+    "deny": ["WebFetch"]
+  },
+  "disableClaudeAiConnectors": true,
+  "enableArtifact": false,
+  "env": {
+    "DISABLE_AUTOUPDATER": "1"
+  }
+}
+EOF
+
 # --------------------------------------------------------
 # git worktree の破壊的操作を止める shim
 # --------------------------------------------------------
