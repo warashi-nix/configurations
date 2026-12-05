@@ -11,7 +11,7 @@
 
 ;; agentel に足している五つのこと。
 ;;
-;; - model と effort を固定した Claude と Copilot CLI の起動コマンド。
+;; - model と effort を固定した Claude の起動コマンド。
 ;;   起動しても表示も focus もしない。
 ;; - `project-switch-project' のディスパッチから variant を選んで起動する。
 ;;   起動しても session には飛ばず、同じ project のメニューを開き直す。
@@ -22,9 +22,7 @@
 ;;   (`warashi-agentel-handoff')。
 ;;
 ;; 利用側で `agentel-command-prefix' に `warashi-agentel-command-prefix' を
-;; 設定する。起動コマンドは
-;; `warashi-agentel-define-claude-variants' と
-;; `warashi-agentel-define-copilot-variants' で作る。
+;; 設定する。起動コマンドは `warashi-agentel-define-claude-variants' で作る。
 
 ;;; Code:
 
@@ -150,12 +148,6 @@ VARIANTS の各要素は (NAME MODEL EFFORT)。NAME ごとに
 `warashi-agentel-claude-NAME' と、eshell から短い名前で呼ぶための
 `eshell/claude-NAME' を生成する。"
   `(progn ,@(warashi-agentel--variant-forms 'claude variants)))
-
-(defmacro warashi-agentel-define-copilot-variants (&rest variants)
-  "VARIANTS から Copilot CLI の起動コマンドを定義する。
-VARIANTS の各要素は (NAME MODEL EFFORT)。NAME ごとに
-`warashi-agentel-copilot-NAME' と `eshell/copilot-NAME' を生成する。"
-  `(progn ,@(warashi-agentel--variant-forms 'copilot variants)))
 
 ;;;; project-switch からの起動
 

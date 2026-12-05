@@ -145,21 +145,10 @@ BINDINGS は (SESSION BUFFER) で、それぞれ session と buffer に束縛す
           (funcall 'warashi-agentel-claude-warashi-agentel-test-variant :handoff "fix"))
         (should (equal '(claude "test-model" "high" :handoff "fix") args))))))
 
-(ert-deftest warashi-agentel-test-define-copilot-variants ()
-  "Copilot の variant も M-x と eshell から同じ設定で起動する。"
-  (let ((warashi-agentel-variants nil))
-    (warashi-agentel-define-copilot-variants
-     (warashi-agentel-test-variant "test-model" "low"))
-    (warashi-agentel-test--with-session (session _buffer)
-      (let ((calls nil))
-        (cl-letf (((symbol-function 'warashi-agentel--start)
-                   (lambda (&rest a) (push a calls) session)))
-          (call-interactively 'warashi-agentel-copilot-warashi-agentel-test-variant)
-          (should (equal "copilot-warashi-agentel-test-variant: started *agentel: test*"
-                         (funcall 'eshell/copilot-warashi-agentel-test-variant))))
-        (should (equal '((copilot "test-model" "low")
-                         (copilot "test-model" "low"))
-                       calls))))))
+(ert-deftest warashi-agentel-test-no-copilot-variants ()
+  "Copilot CLI の variant は定義できない。
+agent は専用の chelly でだけ動き、chelly には Copilot CLI が無いため。"
+  (should-not (fboundp 'warashi-agentel-define-copilot-variants)))
 
 (ert-deftest warashi-agentel-test-eshell-reports-started-session ()
   "eshell 用の関数は session ではなく、起動した buffer を示す一行を返す。"
@@ -175,20 +164,16 @@ BINDINGS は (SESSION BUFFER) で、それぞれ session と buffer に束縛す
 ;;;; project-switch からの起動
 
 (ert-deftest warashi-agentel-test-variants-registered ()
-  "variant は claude / copilot の別が付いた名前で定義順に一覧へ載る。"
+  "variant は claude の別が付いた名前で定義順に一覧へ載る。"
   (let ((warashi-agentel-variants nil))
     (warashi-agentel-define-claude-variants
      (warashi-agentel-test-first "test-model" "high")
      (warashi-agentel-test-second "test-model" "low"))
-    (warashi-agentel-define-copilot-variants
-     (warashi-agentel-test-first "test-model" "low"))
     (should (equal
              '(("claude-warashi-agentel-test-first"
                 . warashi-agentel-claude-warashi-agentel-test-first)
                ("claude-warashi-agentel-test-second"
-                . warashi-agentel-claude-warashi-agentel-test-second)
-               ("copilot-warashi-agentel-test-first"
-                . warashi-agentel-copilot-warashi-agentel-test-first))
+                . warashi-agentel-claude-warashi-agentel-test-second))
              warashi-agentel-variants))))
 
 (ert-deftest warashi-agentel-test-variants-not-duplicated ()
