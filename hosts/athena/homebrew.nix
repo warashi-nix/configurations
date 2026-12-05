@@ -32,6 +32,7 @@
       "google-drive"
       "karabiner-elements"
       "lasso-app"
+      "lume"
       "maccy"
       "orion"
       "visual-studio-code"
