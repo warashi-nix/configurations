@@ -153,11 +153,13 @@ let
       expected = [ ];
     };
     test-mac-dedicated-keeps-agent-state-in-volumes = {
-      expr = lib.all (mount: lib.elem mount macMounts) [
-        "claude-state:/home/warashi/.claude"
-        "copilot-state:/home/warashi/.copilot"
-      ];
+      expr = lib.elem "claude-state:/home/warashi/.claude" macMounts;
       expected = true;
+    };
+    # chelly では Copilot CLI を使わないので、その状態の volume も置かない。
+    test-mac-dedicated-has-no-copilot-state = {
+      expr = lib.filter (lib.hasInfix "copilot") macMounts;
+      expected = [ ];
     };
     # handoff clone 単体だけを ghq の path に見せる。ghq の親を mount すると、
     # コンテナ内で ghq get した clone が handoff の管理外のまま専用領域に残る。

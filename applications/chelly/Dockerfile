@@ -211,8 +211,8 @@ RUN mkdir -p /nix && chmod 0755 /nix && chown "${UID}:${GID}" /nix
 # --------------------------------------------------------
 # コンテナ内の agent 向けメモリ
 # --------------------------------------------------------
-# ~/.claude と ~/.copilot はホストと共有されるため、コンテナ固有の前提はイメージ側に置く。
-# Claude の policy memory と Copilot の追加 instruction directory から同じ内容を読む。
+# ~/.claude はホストと同じ設定を写すため、コンテナ固有の前提はイメージ側に置き、
+# Claude の policy memory から読ませる。
 # mount 先は下流の flake で追加・変更されうるため、具体的なパスは列挙せず確認方法だけを書く。
 RUN mkdir -p /etc/claude-code
 COPY --chmod=0644 <<'EOF' /etc/chelly/AGENTS.md
@@ -353,7 +353,7 @@ RUN mkdir -p \
         /home/warashi/go/pkg/mod
 
 # --------------------------------------------------------
-# Git・Claude・Copilot・Nixの設定
+# Git・Claude・Nixの設定
 # --------------------------------------------------------
 # Git初期設定
 RUN mkdir -p /home/warashi/.config/git && \
@@ -364,14 +364,10 @@ RUN mkdir -p /home/warashi/.config/git && \
     git config --global user.email '3600530+Warashi@users.noreply.github.com'
 
 # Claude CLI インストール
-RUN mkdir -p /home/warashi/.claude /home/warashi/.copilot
+RUN mkdir -p /home/warashi/.claude
 # sticky bit のある /tmp では root 所有のファイルを warashi が rm できないため、warashi 所有で置く。
 ADD --chown=${UID}:${GID} --chmod=0666 https://claude.ai/install.sh /tmp/claude-install.sh
 RUN bash /tmp/claude-install.sh && rm -f /tmp/claude-install.sh
-
-# Copilot CLI インストール
-ADD --chown=${UID}:${GID} --chmod=0666 https://gh.io/copilot-install /tmp/copilot-install.sh
-RUN bash /tmp/copilot-install.sh && rm -f /tmp/copilot-install.sh
 
 # Nix 設定（インストール自体は entrypoint が volume 側の /nix に対して行う）
 RUN mkdir -p ~/.config/nix && \
@@ -381,19 +377,18 @@ RUN mkdir -p ~/.config/nix && \
 RUN mkdir -p ~/.config/nixpkgs && \
     echo "{ allowUnfree = true; }" > ~/.config/nixpkgs/config.nix
 
-# 専用環境の ~/.claude と ~/.copilot は Podman volume なので、ホストの home-manager の
+# 専用環境の ~/.claude は Podman volume なので、ホストの home-manager の
 # activation では書けない。同じ生成物 (CLAUDE.md、settings の override、output-styles、
-# skills、copilot-instructions.md、Copilot の agents) を起動時に volume へ写す。呼ぶのは CHELLY_AGENT_CONFIG が
+# skills) を起動時に volume へ写す。呼ぶのは CHELLY_AGENT_CONFIG が
 # 指す bundle があるときだけで、通常入口は本人の実 ~/.claude を mount しているため触らない。
-# settings は volume にある runtime の値を残して bundle を重ねる。Claude は host と同じ
-# jq の * (配列は置き換え)、Copilot は host の deep_merge と同じ配列の和集合にする。
+# settings は volume にある runtime の値を残して、host と同じ jq の * (配列は置き換え) で
+# bundle を重ねる。
 COPY --chown=warashi --chmod=0755 <<'EOF' /home/warashi/.local/bin/chelly-apply-agent-config
 #!/bin/sh
 set -eu
 
 bundle="$1"
 claude_dir="${CLAUDE_CONFIG_DIR:-${HOME}/.claude}"
-copilot_dir="${HOME}/.copilot"
 
 # bundle は Nix store の 0444/0555 なので mode を引き継ぐと次回の上書きで失敗する。
 copy_tree() {
@@ -427,31 +422,6 @@ done
 if [ -f "${bundle}/claude/settings.json" ]; then
   merge_settings '.[0] * .[1]' "${claude_dir}/settings.json" "${bundle}/claude/settings.json"
 fi
-
-if [ -f "${bundle}/copilot/copilot-instructions.md" ]; then
-  mkdir -p "${copilot_dir}"
-  cp --no-preserve=mode "${bundle}/copilot/copilot-instructions.md" "${copilot_dir}/copilot-instructions.md"
-fi
-if [ -d "${bundle}/copilot/agents" ]; then
-  copy_tree "${bundle}/copilot/agents" "${copilot_dir}/agents"
-fi
-for skill in "${bundle}"/copilot/skills/*/; do
-  [ -d "${skill}" ] || continue
-  copy_tree "${skill}" "${copilot_dir}/skills/$(basename "${skill}")"
-done
-if [ -f "${bundle}/copilot/settings.json" ]; then
-  merge_settings '
-    def deep_merge($a; $b):
-      if ($a | type == "object") and ($b | type == "object") then
-        reduce ($b | keys_unsorted[]) as $k ($a; .[$k] = deep_merge($a[$k]; $b[$k]))
-      elif ($a | type == "array") and ($b | type == "array") then
-        ($a + $b) | unique
-      else
-        $b
-      end;
-    deep_merge(.[0]; .[1])
-  ' "${copilot_dir}/settings.json" "${bundle}/copilot/settings.json"
-fi
 EOF
 
 # 専用入口は IS_DEMO で初回セットアップを省くため、Claude Code が trust ダイアログを出さない。
@@ -478,9 +448,6 @@ EOF
 COPY --chown=warashi --chmod=0755 <<'EOF' /home/warashi/.local/bin/chelly-entrypoint
 #!/bin/sh
 
-COPILOT_CUSTOM_INSTRUCTIONS_DIRS="/etc/chelly${COPILOT_CUSTOM_INSTRUCTIONS_DIRS:+,${COPILOT_CUSTOM_INSTRUCTIONS_DIRS}}"
-export COPILOT_CUSTOM_INSTRUCTIONS_DIRS
-
 # ホストの store を共有しているときは、ホストと同じ版の nix が store path で渡される。
 # イメージ側には nix が無く、~/.nix-profile も無いので、ここで PATH に足す。
 if [ -n "${CHELLY_NIX_BIN:-}" ]; then
@@ -488,7 +455,7 @@ if [ -n "${CHELLY_NIX_BIN:-}" ]; then
   export PATH
 fi
 
-# 専用環境の volume に、ホストと同じ Claude/Copilot の設定を写す。失敗は nix の
+# 専用環境の volume に、ホストと同じ Claude の設定を写す。失敗は nix の
 # インストールと同じく起動を止める。設定が無いまま agent が動くと本人の指示が効かない。
 if [ -n "${CHELLY_AGENT_CONFIG:-}" ]; then
   "$(dirname "$0")/chelly-apply-agent-config" "${CHELLY_AGENT_CONFIG}" || exit 1

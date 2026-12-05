@@ -25,10 +25,6 @@ let
       name = "claude";
       path = config.warashi.claude.bundle;
     }
-    {
-      name = "copilot";
-      path = config.warashi.copilot.bundle;
-    }
   ];
   handoffSources = mapAttrs (ghq: id: "${cfg.workspaces}/${ghq}/${id}") cfg.handoffRepos;
   mkHandoffSources = "${pkgs.coreutils}/bin/mkdir -p -- ${
@@ -98,7 +94,6 @@ in
         # store path が届くが、Mac では実体を bind mount しないと entrypoint が黙って何も写さない。
         "${agentConfigPath}:${agentConfigPath}:ro"
         "claude-state:/home/warashi/.claude"
-        "copilot-state:/home/warashi/.copilot"
         # keep-sorted end
       ]
       ++ mapAttrsToList (ghq: source: "${source}:/home/warashi/ghq/${ghq}") handoffSources;

@@ -41,6 +41,13 @@ jq -e '
   and .env.DISABLE_AUTOUPDATER == "1"
 ' "${work}/managed-settings.json" >/dev/null
 
+# chelly では Copilot CLI を使わない。egress の許可リストに Copilot の宛先を入れないので、
+# 入れても動かない CLI と設定の受け渡しを image に残さない。
+if grep -qi copilot "${dockerfile}"; then
+	echo 'Dockerfile still references Copilot' >&2
+	exit 1
+fi
+
 expect_output() {
 	if [ "$(cat "$1")" != "$2" ]; then
 		printf 'Unexpected output in %s; expected:\n%s\nActual:\n' "$1" "$2" >&2
@@ -52,7 +59,6 @@ expect_output() {
 make_agent() {
 	cat >"$1/agent" <<'EOF'
 #!/bin/sh
-printf '%s' "${COPILOT_CUSTOM_INSTRUCTIONS_DIRS-}" >instruction-dirs
 printf 'ACP response'
 for argument in "$@"; do
   printf ' <%s>' "${argument}"
@@ -83,13 +89,12 @@ case "\$1" in
   config) printf '%s\n' "${system}" ;;
   eval)
     case "\$(cat flake.nix)" in
-      absent | shell-nix | extra-instructions) printf '%s\n' none ;;
+      absent | shell-nix) printf '%s\n' none ;;
       broken | broken-shell-nix) echo 'error: broken flake' >&2; exit 1 ;;
       *) printf '%s\n' derivation ;;
     esac
     ;;
   develop)
-    printf '%s' "\${COPILOT_CUSTOM_INSTRUCTIONS_DIRS-}" >instruction-dirs
     printf 'develop'
     for argument in "\$@"; do
       printf ' <%s>' "\${argument}"
@@ -107,19 +112,15 @@ EOF
 
 	(
 		cd "${case_dir}"
-		COPILOT_CUSTOM_INSTRUCTIONS_DIRS="${instructions_dirs:-}" \
-			CHELLY_NIX_BIN="${case_dir}/bin" HOME="${case_dir}/home" PATH="${case_dir}/bin:${PATH}" \
+		CHELLY_NIX_BIN="${case_dir}/bin" HOME="${case_dir}/home" PATH="${case_dir}/bin:${PATH}" \
 			"${entrypoint}" "$@"
 	) >"${case_dir}/stdout" 2>"${case_dir}/stderr"
 	expect_output "${case_dir}/stdout" "${expected_stdout}"
 	expect_output "${case_dir}/stderr" "${expected_stderr}"
-	expect_output "${case_dir}/instruction-dirs" "/etc/chelly${instructions_dirs:+,${instructions_dirs}}"
 }
 
 run_mock_case no-flake "ACP response <one two> <three*>" "" agent "one two" 'three*'
 run_mock_case absent "ACP response <one two> <three*>" "" agent "one two" 'three*'
-instructions_dirs='/extra instructions,/other' \
-	run_mock_case extra-instructions "ACP response" "" agent
 run_mock_case broken "ACP response <one>" \
 	"error: broken flake
 chelly: unable to evaluate default development environment; starting without it" \
@@ -148,7 +149,6 @@ run_real_case() {
 case "\$1" in
   config) printf '%s\n' "${system}" ;;
   develop)
-    printf '%s' "\${COPILOT_CUSTOM_INSTRUCTIONS_DIRS-}" >instruction-dirs
     printf 'develop'
     for argument in "\$@"; do
       printf ' <%s>' "\${argument}"
@@ -165,8 +165,7 @@ EOF
 
 	(
 		cd "${case_dir}/flake"
-		COPILOT_CUSTOM_INSTRUCTIONS_DIRS="/extra instructions,/other" \
-			CHELLY_NIX_BIN="${case_dir}/bin" HOME="${case_dir}/home" PATH="${case_dir}/bin:${PATH}" \
+		CHELLY_NIX_BIN="${case_dir}/bin" HOME="${case_dir}/home" PATH="${case_dir}/bin:${PATH}" \
 			"${entrypoint}" agent "one two" 'three*'
 	) >"${case_dir}/stdout" 2>"${case_dir}/stderr"
 	# 実 nix の失敗理由は stderr にしか出ないので、stdout の不一致時に併せて示す。
@@ -175,7 +174,6 @@ EOF
 		cat "${case_dir}/stderr" >&2
 	fi
 	expect_output "${case_dir}/stdout" "${expected_stdout}"
-	expect_output "${case_dir}/flake/instruction-dirs" "/etc/chelly,/extra instructions,/other"
 	if [ -n "${expect_diagnostic}" ]; then
 		case "$(cat "${case_dir}/stderr")" in
 		*"${expect_diagnostic}"*) ;;
@@ -226,9 +224,8 @@ run_config_case() {
 	config_env="$2"
 	case_dir="${work}/config-${name}"
 	bundle="${case_dir}/bundle"
-	mkdir -p "${case_dir}/bin" "${case_dir}/home/.claude/skills/stale" "${case_dir}/home/.copilot" \
-		"${bundle}/claude/skills/pair/nested" "${bundle}/claude/output-styles" "${bundle}/copilot/skills/pair" \
-		"${bundle}/copilot/agents"
+	mkdir -p "${case_dir}/bin" "${case_dir}/home/.claude/skills/stale" \
+		"${bundle}/claude/skills/pair/nested" "${bundle}/claude/output-styles"
 	make_agent "${case_dir}/bin"
 	cat >"${case_dir}/bin/nix" <<'EOF'
 #!/bin/sh
@@ -241,16 +238,10 @@ EOF
 	printf 'style\n' >"${bundle}/claude/output-styles/grilling.md"
 	printf 'skill\n' >"${bundle}/claude/skills/pair/SKILL.md"
 	printf 'deep\n' >"${bundle}/claude/skills/pair/nested/file"
-	printf 'instructions\n' >"${bundle}/copilot/copilot-instructions.md"
-	printf '{"theme":"auto","disabledSkills":["b"],"footer":{"showAgent":true}}\n' >"${bundle}/copilot/settings.json"
-	printf 'skill\n' >"${bundle}/copilot/skills/pair/SKILL.md"
-	printf 'agent\n' >"${bundle}/copilot/agents/grilling.agent.md"
 	printf '{"runtime":"kept","env":{"A":"runtime","C":"runtime"},"permissions":{"allow":["a"]}}\n' \
 		>"${case_dir}/home/.claude/settings.json"
 	printf 'old\n' >"${case_dir}/home/.claude/skills/stale/SKILL.md"
 	printf 'old\n' >"${case_dir}/home/.claude/skills/pair-old-file"
-	printf '{"runtime":"kept","disabledSkills":["a"],"footer":{"showBranch":true}}\n' \
-		>"${case_dir}/home/.copilot/settings.json"
 	# bundle は Nix store path なので、実機では書き込み不可の mode で渡される。
 	chmod -R a-w "${bundle}"
 
@@ -275,34 +266,22 @@ expect_output "${work}/config-applied/home/.claude/CLAUDE.md" "memory"
 expect_output "${work}/config-applied/home/.claude/output-styles/grilling.md" "style"
 expect_output "${work}/config-applied/home/.claude/skills/pair/nested/file" "deep"
 test -f "${work}/config-applied/home/.claude/skills/stale/SKILL.md"
-expect_output "${work}/config-applied/home/.copilot/copilot-instructions.md" "instructions"
-expect_output "${work}/config-applied/home/.copilot/skills/pair/SKILL.md" "skill"
-expect_output "${work}/config-applied/home/.copilot/agents/grilling.agent.md" "agent"
 # Claude は host の activation と同じ jq の * で、object は深く、配列は bundle 側で置き換える。
 jq -e '.runtime == "kept" and .outputStyle == "grilling"
   and .env == {A: "bundle", B: "bundle", C: "runtime"} and .permissions.allow == ["b"]' \
 	"${work}/config-applied/home/.claude/settings.json" >/dev/null
-# Copilot は host の deep_merge と同じで、配列は和集合にする。
-jq -e '.runtime == "kept" and .theme == "auto" and (.disabledSkills | sort) == ["a", "b"]
-  and .footer == {showAgent: true, showBranch: true}' \
-	"${work}/config-applied/home/.copilot/settings.json" >/dev/null
 test -z "$(find "${work}/config-applied/home" -name 'settings.json.*')"
 # 2 回目以降の起動でも、前回写した内容を上書きできること。
 chmod -R u+w "${work}/config-applied/bundle"
 printf 'memory 2\n' >"${work}/config-applied/bundle/claude/CLAUDE.md"
 printf 'style 2\n' >"${work}/config-applied/bundle/claude/output-styles/grilling.md"
-printf 'skill 2\n' >"${work}/config-applied/bundle/copilot/skills/pair/SKILL.md"
-printf 'agent 2\n' >"${work}/config-applied/bundle/copilot/agents/grilling.agent.md"
 chmod -R a-w "${work}/config-applied/bundle"
 run_config_entrypoint "${work}/config-applied" "${work}/config-applied/bundle"
 expect_output "${work}/config-applied/home/.claude/CLAUDE.md" "memory 2"
 expect_output "${work}/config-applied/home/.claude/output-styles/grilling.md" "style 2"
-expect_output "${work}/config-applied/home/.copilot/skills/pair/SKILL.md" "skill 2"
-expect_output "${work}/config-applied/home/.copilot/agents/grilling.agent.md" "agent 2"
 
 run_config_case untouched ""
 test ! -e "${work}/config-untouched/home/.claude/CLAUDE.md"
-test ! -e "${work}/config-untouched/home/.copilot/copilot-instructions.md"
 expect_output "${work}/config-untouched/home/.claude/skills/pair-old-file" "old"
 jq -e '. == {runtime: "kept", env: {A: "runtime", C: "runtime"}, permissions: {allow: ["a"]}}' \
 	"${work}/config-untouched/home/.claude/settings.json" >/dev/null
