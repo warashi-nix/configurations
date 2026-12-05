@@ -11,6 +11,6 @@
     ];
   };
 
-  # agent の nix build は nix-daemon で動き、コンテナの 8G が効かないので、ここで上限を持つ。
+  # host のビルドが、chelly の VM と同居するメモリを使い切らないよう、ここで上限を持つ。
   systemd.slices.nixbuild.sliceConfig.MemoryMax = "12G";
 }

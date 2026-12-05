@@ -24,10 +24,11 @@
   # collector は温度・周波数・電力と、その裏付けになる負荷・IO に絞る。node_exporter の
   # 既定一式だと、Free の 10k 系列を無駄に使う。
   # rapl は実機で collector_success が 0 だった。energy_uj が root 専用なのが原因とみられる。
-  # 読めるよう緩めると、chelly の agent など同居する非特権のコードが電力の副チャネル
+  # 読めるよう緩めると、n8n など同居する非特権のコードが電力の副チャネル
   # (PLATYPUS)を読めてしまうので、CPU の電力は取らない。
-  # プロセスは「ユーザー名:実行ファイル名」で束ねる。n8n と chelly の agent はどちらも node で
-  # 動くので、実行ファイル名だけだと区別できない。smaps とスレッド単位は CPU と系列数が
+  # プロセスは「ユーザー名:実行ファイル名」で束ね、同じ実行ファイル名で動く別の用途を実行
+  # ユーザーで分ける。chelly の agent は VM の中で動き、host からは VM の 1 プロセスに見える。
+  # smaps とスレッド単位は CPU と系列数が
   # 増えるわりに、切り分けには要らないので切る。
   environment.etc."alloy/config.alloy".text = ''
     prometheus.exporter.unix "hestia" {
