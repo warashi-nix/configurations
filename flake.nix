@@ -246,6 +246,9 @@
                 chelly-vm-config = pkgs.callPackage ./modules/nixos/chelly-vm/checks.nix {
                   hestiaSystem = self.nixosConfigurations.hestia;
                 };
+                hestia-chelly-egress-log-config = pkgs.callPackage ./hosts/hestia/chelly-egress-log/checks.nix {
+                  hestia = self.nixosConfigurations.hestia.config;
+                };
               }
               // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
                 pi-ud-co2s-exporter = pkgs.callPackage ./hosts/pi/ud-co2s-exporter/package.nix { };
