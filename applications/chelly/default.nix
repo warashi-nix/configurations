@@ -27,6 +27,7 @@ in
     ./go-proxy
     ./handoff-repos.nix
     ./podman-machine.nix
+    ./prepare
     ./remote.nix
   ];
 

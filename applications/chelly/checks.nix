@@ -339,6 +339,137 @@ let
         && lib.hasInfix "/agent-config/managed-settings/web.json" profile.installPhase;
       expected = true;
     };
+    test-mac-dedicated-starts-chelly-without-preparation-by-default = {
+      expr = {
+        entry = lib.hasSuffix "/bin/chelly" darwinChellyHome.warashi.chelly.runEntry;
+        cache = lib.filter (lib.hasInfix "chelly-prepare") darwinChellyHome.warashi.chelly.settings.additional_mounts;
+      };
+      expected = {
+        entry = true;
+        cache = [ ];
+      };
+    };
+    # 準備は handoff clone を集めた後、本体の直前に挟み、agent には準備の cache だけを read-only で見せる。
+    # 承認は VM に共有しない state に置く。
+    test-mac-dedicated-prepares-before-chelly-when-enabled = {
+      expr =
+        let
+          home = chellyHomeConfig {
+            pkgs = athenaPkgs;
+            hostHomeModule = ../../hosts/athena/homes/chelly.nix;
+            extraModules = [ { warashi.chelly.prepare.enable = true; } ];
+          };
+          inherit (home.warashi.chelly) runEntry settings runtime_options;
+          inherit (home.warashi.chelly.prepare) package;
+          installs = text: lib.hasInfix text package.installPhase;
+        in
+        {
+          entry = runEntry == lib.getExe package;
+          cache = lib.filter (lib.hasInfix "chelly-prepare") settings.additional_mounts;
+          env = lib.filter (lib.hasPrefix "--env=CHELLY_PREPARE_") runtime_options.podman.run;
+          state = installs "CHELLY_PREPARE_STATE ${home.xdg.stateHome}/chelly-prepare";
+          sharedState = lib.hasPrefix "${home.xdg.dataHome}/chelly" "${home.xdg.stateHome}/chelly-prepare";
+          next = installs "CHELLY_PREPARE_NEXT ${builtins.unsafeDiscardStringContext (lib.getExe' home.warashi.chelly.package "chelly")}";
+          agentState = lib.filter (
+            arg:
+            lib.hasInfix "claude-state" arg || lib.hasPrefix "--env-file" arg || lib.hasInfix "workspaces" arg
+          ) package.runArgs;
+        };
+      expected = {
+        entry = true;
+        cache = [ "chelly-prepare-cache:/home/warashi/.cache/chelly-prepare:ro" ];
+        env = [ "--env=CHELLY_PREPARE_CACHE=/home/warashi/.cache/chelly-prepare" ];
+        state = true;
+        sharedState = false;
+        next = true;
+        agentState = [ ];
+      };
+    };
+    # 準備も agent と同じく chelly-go-proxy から private な Go module を取る。
+    test-mac-prepare-fetches-private-go-modules-through-go-proxy = {
+      expr =
+        let
+          home = chellyHomeConfig {
+            pkgs = athenaPkgs;
+            hostHomeModule = ../../hosts/athena/homes/chelly.nix;
+            extraModules = [
+              {
+                warashi.chelly.prepare.enable = true;
+                warashi.chelly.goProxy.allow = [ "github.com/acme/private" ];
+              }
+            ];
+          };
+        in
+        lib.filter (lib.hasPrefix "--env=GO") home.warashi.chelly.prepare.package.runArgs;
+      expected = [
+        "--env=GONOSUMDB=github.com/acme/private"
+        "--env=GOPROXY=http://host.containers.internal:3140,https://proxy.golang.org"
+      ];
+    };
+    # token は中継を立てる入口にだけ path で渡し、image と準備の run 引数には載せない。
+    test-mac-prepare-relays-private-npm-registry-and-fetches-images = {
+      expr =
+        let
+          home = chellyHomeConfig {
+            pkgs = athenaPkgs;
+            hostHomeModule = ../../hosts/athena/homes/chelly.nix;
+            extraModules = [
+              {
+                warashi.chelly.prepare = {
+                  enable = true;
+                  npmRegistry.tokenFile = "/run/secrets/npm-token";
+                  images = [
+                    "docker.io/library/postgres:17"
+                    "ghcr.io/acme/tool:1"
+                  ];
+                };
+              }
+            ];
+          };
+          inherit (home.warashi.chelly.prepare) package;
+        in
+        {
+          token = lib.hasInfix "CHELLY_PREPARE_NPM_TOKEN_FILE /run/secrets/npm-token" package.installPhase;
+          runArgs = lib.filter (lib.hasInfix "npm-token") package.runArgs;
+          images = lib.filter (lib.hasPrefix "--env=CHELLY_PREPARE_IMAGES=") package.runArgs;
+        };
+      expected = {
+        token = true;
+        runArgs = [ ];
+        images = [ "--env=CHELLY_PREPARE_IMAGES=docker.io/library/postgres:17 ghcr.io/acme/tool:1" ];
+      };
+    };
+    test-linux-prepare-keeps-guest-memory-like-agents = {
+      expr =
+        let
+          home = chellyHomeConfig {
+            pkgs = hestiaPkgs;
+            hostHomeModule = {
+              warashi.chelly = {
+                enable = true;
+                uid = 1000;
+                gid = 100;
+                prepare.enable = true;
+                remote = {
+                  uri = vmUri;
+                  identity = vmIdentity;
+                };
+              };
+            };
+          };
+        in
+        {
+          inherit (home.warashi.chelly.prepare.package) hostArgs;
+          entry = home.warashi.chelly.runEntry == lib.getExe home.warashi.chelly.prepare.package;
+        };
+      expected = {
+        hostArgs = [
+          "--oom-score-adj=1000"
+          "--log-driver=none"
+        ];
+        entry = true;
+      };
+    };
     # セッション間メッセージのため、NixOS と同じく anchor の pid namespace と socket の置き場を共有する。
     test-mac-dedicated-agents-share-session-messaging = {
       expr =
