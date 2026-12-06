@@ -115,6 +115,16 @@ class HandoffSessionTest(unittest.TestCase):
         self.session("--handoff", "main", "run", cwd=lib)
         self.assertEqual(self.launched()["cwd"], str(self.fixed))
 
+    def test_handoff_keeps_the_mounts_an_outer_entrance_already_added(self):
+        # profile の入口が設定の mount に足した分を、集めた clone で置き換えない。
+        self.clone("github.com/acme/lib/fix")
+        self.env["CHELLY_ADDITIONAL_MOUNTS"] = BASE + ",/settings.json:/etc/settings.json:ro"
+        self.session("--handoff", "fix", "run")
+        self.assertEqual(self.mounts(), sorted([
+            "/settings.json:/etc/settings.json:ro",
+            f"{self.workspaces}/github.com/acme/lib/fix:/home/warashi/ghq/github.com/acme/lib",
+        ]))
+
     def complete(self, *args, command="__complete"):
         result = self.session(command, *args)
         self.assertIsNone(self.launched())

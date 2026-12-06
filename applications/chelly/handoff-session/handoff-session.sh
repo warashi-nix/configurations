@@ -2,7 +2,8 @@
 # chelly run の前に、同じ handoff 名の専用 clone を集めて本人と同じ ghq の path に mount する。
 # 設定は Nix の wrapper が HANDOFF_SESSION_* で渡す。chelly には渡さない。
 #   HANDOFF_SESSION_WORKSPACES  専用領域
-#   HANDOFF_SESSION_MOUNTS      chelly の設定にある additional_mounts (カンマ区切り)
+#   HANDOFF_SESSION_MOUNTS      chelly の設定にある additional_mounts (カンマ区切り)。
+#                               外側の入口が CHELLY_ADDITIONAL_MOUNTS を渡したらそちらに続ける
 #   HANDOFF_SESSION_FIXED       設定で常に mount する clone (改行区切り)
 #   HANDOFF_SESSION_CHELLY      本体の chelly
 #   HANDOFF_SESSION_DIRECTORY   --handoff のときに起動する clone
@@ -20,7 +21,7 @@ fail() {
 }
 
 workspaces=$HANDOFF_SESSION_WORKSPACES
-base_mounts=$HANDOFF_SESSION_MOUNTS
+base_mounts=${CHELLY_ADDITIONAL_MOUNTS:-$HANDOFF_SESSION_MOUNTS}
 fixed_list=$HANDOFF_SESSION_FIXED
 chelly=$HANDOFF_SESSION_CHELLY
 session_directory=$HANDOFF_SESSION_DIRECTORY
