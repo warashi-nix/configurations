@@ -339,15 +339,25 @@ let
         && lib.hasInfix "/agent-config/managed-settings/web.json" profile.installPhase;
       expected = true;
     };
-    test-mac-dedicated-starts-chelly-without-preparation-by-default = {
+    test-dedicated-starts-chelly-without-preparation-by-default = {
       expr = {
-        entry = lib.hasSuffix "/bin/chelly" darwinChellyHome.warashi.chelly.runEntry;
-        cache = lib.filter (lib.hasInfix "chelly-prepare") darwinChellyHome.warashi.chelly.settings.additional_mounts;
+        entry = lib.hasSuffix "/bin/chelly" linuxRemoteChellyHome.warashi.chelly.runEntry;
+        cache = lib.filter (lib.hasInfix "chelly-prepare") linuxRemoteChellyHome.warashi.chelly.settings.additional_mounts;
       };
       expected = {
         entry = true;
         cache = [ ];
       };
+    };
+    test-athena-and-hestia-prepare-before-chelly = {
+      expr = map (home: home.warashi.chelly.runEntry == lib.getExe home.warashi.chelly.prepare.package) [
+        macHome
+        linuxHome
+      ];
+      expected = [
+        true
+        true
+      ];
     };
     # 準備は handoff clone を集めた後、本体の直前に挟み、agent には準備の cache だけを read-only で見せる。
     # 承認は VM に共有しない state に置く。
