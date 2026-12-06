@@ -246,16 +246,23 @@ class PrepareTest(unittest.TestCase):
         name = next(a.removeprefix("--name=") for a in relay["args"] if a.startswith("--name="))
         self.assertEqual(relay_url, f"--env=CHELLY_PREPARE_NPM_RELAY=http://{name}:8080/")
 
-    def test_relay_is_reachable_only_from_the_internal_network_and_removed_afterwards(self):
+    def test_relay_shares_an_isolated_network_only_with_the_preparation_and_is_removed_afterwards(self):
         self.relayed()
         calls = json.loads(self.podman_log.read_text())
         [relay] = self.calls("relay")
         [prep] = self.calls("prepare")
         name = next(a.removeprefix("--name=") for a in relay["args"] if a.startswith("--name="))
-        self.assertIn("--network=chelly-prepare-relay", prep["args"])
-        self.assertNotIn("--network=podman", relay["args"])
-        self.assertIn(["network", "create", "--internal", "chelly-prepare-relay"], [c["args"] for c in calls])
+        networks = lambda call: [a for a in call["args"] if a.startswith("--network=")]
+        self.assertEqual(networks(relay), ["--network=chelly-prepare"])
+        self.assertEqual(networks(prep), ["--network=chelly-prepare"])
+        self.assertIn(["network", "create", "--opt=isolate=strict", "chelly-prepare"], [c["args"] for c in calls])
         self.assertEqual(calls[-1]["args"], ["rm", "--force", "--time=0", name])
+
+    def test_preparation_runs_on_the_isolated_network_without_a_relay_too(self):
+        self.approve_pending(self.prepare("run"))
+        self.prepare("run")
+        [prep] = self.calls("prepare")
+        self.assertIn("--network=chelly-prepare", prep["args"])
 
     def test_symlinks_are_not_collected(self):
         (self.clone / "link.nix").symlink_to("/etc/passwd")

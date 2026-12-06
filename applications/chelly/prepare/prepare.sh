@@ -94,7 +94,7 @@ mapfile -d '' gomods < <(find "$src" -name go.mod -print0)
 if ((${#gomods[@]})); then
 	inputs=()
 	[[ -f $src/flake.lock ]] && inputs=(--inputs-from "path:$src")
-	go=$(nix build --accept-flake-config --no-link --print-out-paths "${inputs[@]}" nixpkgs#go)/bin/go
+	go=$(nix build --accept-flake-config --no-link --print-out-paths "${inputs[@]}" "nixpkgs#go^out")/bin/go
 	for gomod in "${gomods[@]}"; do
 		(cd "${gomod%/*}" && GOMODCACHE=$cache/go GOFLAGS=-modcacherw "$go" mod download >&2)
 	done
@@ -104,7 +104,7 @@ fi
 # tag は書き換わりうるが、取り直すのは tar を消したときだけにする。
 if [[ -n $images ]]; then
 	mkdir -p "$cache/images"
-	skopeo=$(nix build --no-link --print-out-paths nixpkgs#skopeo)/bin/skopeo
+	skopeo=$(nix build --no-link --print-out-paths "nixpkgs#skopeo^out")/bin/skopeo
 	read -r -a refs <<<"$images"
 	for ref in "${refs[@]}"; do
 		file=$cache/images/$(printf '%s' "$ref" | tr -c 'A-Za-z0-9._-' '_').tar

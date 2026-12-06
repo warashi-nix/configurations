@@ -29,9 +29,9 @@ import subprocess
 
 GHQ = "/home/warashi/ghq/"
 HASH = re.compile(r"[0-9a-f]{64}")
-# 中継は準備とだけつながる internal network で待ち、外へは agent のいない network から出る。
-RELAY_NETWORK = "chelly-prepare-relay"
-EGRESS_NETWORK = "chelly-prepare-egress"
+# 準備と中継は、agent のいない isolate=strict の network にだけつなぐ。中継を internal network に
+# 分けると、そちらの aardvark が外の名前に NXDOMAIN を返し、準備が名前を引けなくなる。
+NETWORK = "chelly-prepare"
 RELAY_IMAGE = "docker.io/library/nginx:alpine"
 # token は環境変数で受け、引数に出さない。
 RELAY_SCRIPT = r"""cat >/etc/nginx/nginx.conf <<EOF
@@ -185,24 +185,20 @@ def podman(config, *args, env=None):
                           stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
 
 
-def ensure_network(config, *create):
-    name = create[-1]
-    if podman(config, "network", "exists", name).returncode != 0:
-        created = podman(config, "network", "create", *create)
+def ensure_network(config):
+    if podman(config, "network", "exists", NETWORK).returncode != 0:
+        created = podman(config, "network", "create", "--opt=isolate=strict", NETWORK)
         if created.returncode != 0:
-            fail(f"cannot create network {name}: {created.stderr.decode(errors='replace').strip()}")
+            fail(f"cannot create network {NETWORK}: {created.stderr.decode(errors='replace').strip()}")
 
 
 def start_relay(config):
     """private な npm registry への中継を立て、その名前と準備に足す run 引数を返す。"""
     token = Path(config.npm_token_file).read_text().strip()
-    ensure_network(config, "--internal", RELAY_NETWORK)
-    ensure_network(config, EGRESS_NETWORK)
     name = f"chelly-prepare-relay-{os.getpid()}"
     started = podman(
         config, "run", "--detach", "--rm", "--pull=missing", f"--name={name}",
-        "--label=chelly-prepare=relay", *config.host_args,
-        f"--network={EGRESS_NETWORK}", f"--network={RELAY_NETWORK}",
+        "--label=chelly-prepare=relay", *config.host_args, f"--network={NETWORK}",
         "--env=CHELLY_NPM_TOKEN", f"--env=CHELLY_NPM_HOST={config.npm_host}",
         "--entrypoint=sh", RELAY_IMAGE, "-c", RELAY_SCRIPT,
         env=dict(os.environ, CHELLY_NPM_TOKEN=token),
@@ -210,18 +206,19 @@ def start_relay(config):
     if started.returncode != 0:
         fail(f"cannot start the npm relay: {started.stderr.decode(errors='replace').strip()}")
     return name, [
-        "--network=podman", f"--network={RELAY_NETWORK}",
         f"--env=CHELLY_PREPARE_NPM_RELAY=http://{name}:8080/",
         f"--env=CHELLY_PREPARE_NPM_HOST={config.npm_host}",
     ]
 
 
 def prepare(config, project, files):
+    ensure_network(config)
     relay, relay_args = start_relay(config) if config.npm_token_file else (None, [])
     try:
         result = subprocess.run(
             [config.podman, "run", "--rm", "--pull=never", "--interactive",
-             "--label=chelly-prepare=prepare", *config.host_args, *config.run_args, *relay_args,
+             "--label=chelly-prepare=prepare", *config.host_args, *config.run_args,
+             f"--network={NETWORK}", *relay_args,
              "--entrypoint=bash", config.image, "-c", config.script, "chelly-prepare", digest(files)],
             input=write_set(files), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
