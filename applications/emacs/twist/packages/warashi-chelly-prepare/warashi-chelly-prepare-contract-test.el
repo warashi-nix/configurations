@@ -26,15 +26,17 @@
     (funcall predicate)))
 
 (ert-deftest warashi-chelly-prepare-contract-test-failed-start-keeps-stderr ()
-  "起動前に stderr を出して終わった agent の session では、stderr の entry が
-失敗の印と行を持ち、行から承認待ちの hash を読める。`agentel-replace' は
+  "起動前に大きな stderr を出して終わった agent の session では、stderr の
+entry が失敗の印とすべての行を割らずに持ち、行から承認待ちの hash を読める。`agentel-replace' は
 同じ起動 option で起動し直す。"
   (let* ((starts 0)
          (agentel-command-prefix
           (lambda (_options)
             (cl-incf starts)
             (list "sh" "-c"
-                  (concat "echo 'chelly: dependency files of github.com/o/r are not approved; after review run:' >&2\n"
+                  ;; pipe の一度の読み出しを超える差分の後でも行が割れない。
+                  (concat "i=0; while [ $i -lt 3000 ]; do printf '+%0100d\\n' $i; i=$((i+1)); done >&2\n"
+                          "echo 'chelly: dependency files of github.com/o/r are not approved; after review run:' >&2\n"
                           "echo '  chelly prepare approve " warashi-chelly-prepare-contract-test--hash "' >&2\n"
                           "exit 1")
                   "sh")))
@@ -54,6 +56,9 @@
                          (warashi-chelly-prepare--pending
                           (agentel-store-get (agentel-conversation-find session 'stderr)
                                              'lines))))
+          (should (equal 3002 (length (agentel-store-get
+                                       (agentel-conversation-find session 'stderr)
+                                       'lines))))
           (setq replaced (agentel-replace session))
           (should (= 2 starts))
           (should (equal cwd (agentel-session-cwd replaced))))
