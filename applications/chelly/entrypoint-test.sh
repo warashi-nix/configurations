@@ -36,6 +36,7 @@ chmod +x "${entrypoint}"
 extract_file /etc/claude-code/managed-settings.json "${work}/managed-settings.json"
 jq -e '
   (.permissions.deny | index("WebFetch")) != null
+  and (.permissions.deny | index("WebSearch")) != null
   and .disableClaudeAiConnectors == true
   and .enableArtifact == false
   and .env.DISABLE_AUTOUPDATER == "1"

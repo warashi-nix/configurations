@@ -237,7 +237,7 @@ RUN ln -s /etc/chelly/AGENTS.md /etc/claude-code/CLAUDE.md
 COPY --chmod=0644 <<'EOF' /etc/claude-code/managed-settings.json
 {
   "permissions": {
-    "deny": ["WebFetch"]
+    "deny": ["WebFetch", "WebSearch"]
   },
   "disableClaudeAiConnectors": true,
   "enableArtifact": false,
