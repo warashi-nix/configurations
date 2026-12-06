@@ -212,6 +212,10 @@
                   workspaces = "/srv/chelly-workspaces";
                   sessionDirectory = "/srv/chelly-workspaces/github.com/Warashi/brainium/brainium";
                 };
+                chelly-profile = pkgs.callPackage ./applications/chelly/profile/package.nix {
+                  webSettings = "/home/warashi/.local/share/chelly/agent-config/managed-settings/web.json";
+                  next = "/bin/false";
+                };
                 chelly-go-proxy-config = pkgs.callPackage ./applications/chelly/go-proxy/checks.nix {
                   athenaPkgs = self.darwinConfigurations.athena.pkgs;
                   hestiaPkgs = self.nixosConfigurations.hestia.pkgs;

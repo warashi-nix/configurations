@@ -25,6 +25,10 @@ let
       name = "claude";
       path = config.warashi.claude.bundle;
     }
+    {
+      name = "managed-settings/web.json";
+      path = ./profile/managed-settings-web.json;
+    }
   ];
   handoffSources = mapAttrs (ghq: id: "${cfg.workspaces}/${ghq}/${id}") cfg.handoffRepos;
   mkHandoffSources = "${pkgs.coreutils}/bin/mkdir -p -- ${
@@ -40,6 +44,12 @@ let
     fixedSources = attrValues handoffSources;
     sessionDirectory = handoffSources.${cfg.handoffSessionRepo};
   };
+  # --profile NAME で agent の profile を選ぶ。重ねる設定は VM から見える bundle の実体から渡す。
+  profile = pkgs.callPackage ./profile/package.nix {
+    additionalMounts = cfg.settings.additional_mounts;
+    webSettings = "${agentConfigPath}/managed-settings/web.json";
+    next = getExe handoffSession;
+  };
   # handoff clone の mount 元は NixOS の runner と同じく起動のたびに用意する。podman は
   # bind mount の元を作らず、chelly-handoff remove が clone とその親を消すため。
   wrapperEnv = concatStrings (
@@ -52,7 +62,7 @@ let
       __complete | __completeNoDesc) ;;
       *) ${getExe sessionMessaging.anchor} ;;
     esac
-    ${buildHooks.wrap cfg.buildHooks (getExe handoffSession)}
+    ${buildHooks.wrap cfg.buildHooks (getExe profile)}
   '';
   completions = pkgs.callPackage ./completions.nix { chelly = cfg.package; };
   wrapper = pkgs.symlinkJoin {
@@ -61,7 +71,7 @@ let
       script
       completions
     ];
-    passthru = { inherit script completions; };
+    passthru = { inherit script completions profile; };
   };
 in
 {

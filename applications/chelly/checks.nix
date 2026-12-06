@@ -324,17 +324,19 @@ let
         && lib.hasInfix "mkdir -p -- /Users/warashi/chelly-workspaces /Users/warashi/chelly-workspaces/github.com/Warashi/brainium/brainium" wrapper.script.text;
       expected = true;
     };
-    # --handoff NAME で同じ名前の clone を集めるため、本体は handoff-session 経由で起動する。
-    test-mac-dedicated-wrapper-starts-through-handoff-session = {
+    # --profile NAME で agent の profile を選び、--handoff NAME で同じ名前の clone を集めるため、
+    # 本体は profile の入口から handoff-session を経て起動する。
+    test-mac-dedicated-wrapper-starts-through-profile-and-handoff-session = {
       expr =
         let
           wrapper = lib.findFirst (
             package: (package.name or "") == "chelly-wrapper"
           ) null darwinChellyHome.home.packages;
+          inherit (wrapper) profile;
         in
-        lib.any (
-          line: builtins.match "exec /nix/store/[^ ]*/bin/chelly-handoff-session \"\\$@\"" line != null
-        ) (lib.splitString "\n" wrapper.script.text);
+        lib.hasInfix (builtins.unsafeDiscardStringContext "exec ${lib.getExe profile} \"$@\"") wrapper.script.text
+        && lib.hasInfix "/bin/chelly-handoff-session" profile.installPhase
+        && lib.hasInfix "/agent-config/managed-settings/web.json" profile.installPhase;
       expected = true;
     };
     # セッション間メッセージのため、NixOS と同じく anchor の pid namespace と socket の置き場を共有する。
