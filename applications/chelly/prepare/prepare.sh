@@ -65,7 +65,9 @@ if [[ -f $src/flake.nix ]]; then
 			nix build --accept-flake-config --no-link --keep-going "${fods[@]/%/^*}"
 		fi
 		# 網の一時的な失敗で取り残した path があれば stamp を置かず、次の起動で取り直す。
-		if nix build "${nixf[@]}" --no-link --dry-run "path:$src#$attr" 2>&1 | grep -q 'will be fetched'; then
+		# grep -q が先に閉じると pipefail で nix 側が失敗に見えるので、出力を取り切ってから見る。
+		remaining=$(nix build "${nixf[@]}" --no-link --dry-run "path:$src#$attr" 2>&1 || true)
+		if [[ $remaining == *'will be fetched'* ]]; then
 			echo "chelly-prepare: some dependencies could not be fetched" >&2
 			exit 1
 		fi
