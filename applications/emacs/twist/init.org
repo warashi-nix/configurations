@@ -594,6 +594,13 @@ clone で起動し、同じ名前の clone が本人と同じ =~/ghq/...= の pa
 (setup (:package warashi-chelly-handoff-session))
 #+end_src
 
+=chelly= が依存を決めるファイルの差分を出して起動を止めたら、その session の buffer で
+差分を読み、 =M-x warashi-chelly-prepare-approve= で承認して起動し直す。
+
+#+begin_src emacs-lisp
+(setup (:package warashi-chelly-prepare))
+#+end_src
+
 専用 clone は =C-x p p= の作業場所の選択 ([[*consult][consult]]) から作れる。成果の
 受け取り・追従・片付けは Magit の =@= ([[*専用 clone との受け渡し][専用 clone との受け渡し]]) から行い、差分の
 確認と取り込みは Magit の通常操作に任せる。
