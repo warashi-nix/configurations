@@ -39,7 +39,7 @@ let
   # --handoff NAME で同じ名前の clone を集める。共有範囲は専用領域だけなので、走査もその中に閉じる。
   handoffSession = pkgs.callPackage ./handoff-session/package.nix {
     inherit (cfg) workspaces;
-    chelly = cfg.package;
+    next = cfg.runEntry;
     additionalMounts = cfg.settings.additional_mounts;
     fixedSources = attrValues handoffSources;
     sessionDirectory = handoffSources.${cfg.handoffSessionRepo};
@@ -85,6 +85,13 @@ in
         Linux では modules/nixos/chelly-vm、macOS では Podman machine が VM に共有する
         ディレクトリと一致させる。
       '';
+    };
+    runEntry = mkOption {
+      type = types.str;
+      default = getExe' cfg.package "chelly";
+      defaultText = literalExpression ''lib.getExe' cfg.package "chelly"'';
+      internal = true;
+      description = "Entry the wrapper calls after collecting handoff clones; prepare puts itself here.";
     };
     wrapperEnv = mkOption {
       type = types.attrsOf types.str;

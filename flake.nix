@@ -208,7 +208,7 @@
                   logPath = "/tmp/chelly-egress.log";
                 };
                 chelly-handoff-session = pkgs.callPackage ./applications/chelly/handoff-session/package.nix {
-                  chelly = inputs.chelly.packages.${system}.chelly;
+                  next = "/bin/false";
                   workspaces = "/srv/chelly-workspaces";
                   sessionDirectory = "/srv/chelly-workspaces/github.com/Warashi/brainium/brainium";
                 };

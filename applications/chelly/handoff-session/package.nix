@@ -9,7 +9,8 @@
   podman,
   python3,
   callPackage,
-  chelly,
+  # clone を集めた後に呼ぶ入口。
+  next,
   # 専用領域。chelly-handoff の root と一致させる。
   workspaces,
   # chelly の設定の additional_mounts。CHELLY_ADDITIONAL_MOUNTS は設定を置き換えるので、
@@ -65,7 +66,7 @@ stdenvNoCC.mkDerivation {
       --set HANDOFF_SESSION_WORKSPACES ${lib.escapeShellArg workspaces} \
       --set HANDOFF_SESSION_MOUNTS ${lib.escapeShellArg (lib.concatStringsSep "," additionalMounts)} \
       --set HANDOFF_SESSION_FIXED ${lib.escapeShellArg (lib.concatStringsSep "\n" fixedSources)} \
-      --set HANDOFF_SESSION_CHELLY ${lib.getExe' chelly "chelly"} \
+      --set HANDOFF_SESSION_CHELLY ${lib.escapeShellArg next} \
       --set HANDOFF_SESSION_DIRECTORY ${lib.escapeShellArg sessionDirectory}
     runHook postInstall
   '';
