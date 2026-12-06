@@ -19,13 +19,16 @@ args = sys.argv[1:]
 log = os.environ["PODMAN_LOG"]
 calls = json.load(open(log)) if os.path.exists(log) else []
 stdin = sys.stdin.buffer.read() if "--interactive" in args else b""
-calls.append({"args": args, "stdin": stdin.hex()})
+calls.append({"args": args, "stdin": stdin.hex(), "token": os.environ.get("CHELLY_NPM_TOKEN")})
 json.dump(calls, open(log, "w"))
 if "--label=chelly-prepare=collect" in args:
     source = next(a.removeprefix("--volume=").split(":")[0] for a in args if a.endswith(":/src:ro"))
     script = args[args.index("-c") + 1]
     sys.exit(subprocess.run(["bash", "-c", script], cwd=source).returncode)
-sys.exit(int(os.environ.get("PREPARE_STATUS", "0")))
+if args[:2] == ["network", "exists"]:
+    sys.exit(1)
+if "--label=chelly-prepare=prepare" in args:
+    sys.exit(int(os.environ.get("PREPARE_STATUS", "0")))
 """
 
 FAKE_NEXT = """#!/bin/sh
@@ -221,6 +224,38 @@ class PrepareTest(unittest.TestCase):
         result = self.prepare("run", extra_env={"PREPARE_STATUS": "3"})
         self.assertEqual(result.returncode, 1)
         self.assertIsNone(self.launched())
+
+    def relayed(self):
+        token = self.root / "token"
+        token.write_text("secret-token\n")
+        self.approve_pending(self.prepare("run"))
+        extra = {"CHELLY_PREPARE_NPM_TOKEN_FILE": str(token), "CHELLY_PREPARE_NPM_HOST": "npm.pkg.github.com"}
+        return self.prepare("run", extra_env=extra)
+
+    def test_private_npm_registry_is_relayed_without_handing_the_token_to_the_preparation(self):
+        result = self.relayed()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        [relay] = self.calls("relay")
+        [prep] = self.calls("prepare")
+        self.assertEqual(relay["token"], "secret-token")
+        self.assertNotIn("secret-token", " ".join(relay["args"]))
+        self.assertIsNone(prep["token"])
+        self.assertNotIn("secret-token", " ".join(prep["args"]))
+        self.assertIn("--env=CHELLY_PREPARE_NPM_HOST=npm.pkg.github.com", prep["args"])
+        relay_url = next(a for a in prep["args"] if a.startswith("--env=CHELLY_PREPARE_NPM_RELAY="))
+        name = next(a.removeprefix("--name=") for a in relay["args"] if a.startswith("--name="))
+        self.assertEqual(relay_url, f"--env=CHELLY_PREPARE_NPM_RELAY=http://{name}:8080/")
+
+    def test_relay_is_reachable_only_from_the_internal_network_and_removed_afterwards(self):
+        self.relayed()
+        calls = json.loads(self.podman_log.read_text())
+        [relay] = self.calls("relay")
+        [prep] = self.calls("prepare")
+        name = next(a.removeprefix("--name=") for a in relay["args"] if a.startswith("--name="))
+        self.assertIn("--network=chelly-prepare-relay", prep["args"])
+        self.assertNotIn("--network=podman", relay["args"])
+        self.assertIn(["network", "create", "--internal", "chelly-prepare-relay"], [c["args"] for c in calls])
+        self.assertEqual(calls[-1]["args"], ["rm", "--force", "--time=0", name])
 
     def test_symlinks_are_not_collected(self):
         (self.clone / "link.nix").symlink_to("/etc/passwd")

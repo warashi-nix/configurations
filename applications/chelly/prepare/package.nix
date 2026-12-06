@@ -17,6 +17,9 @@
   runArgs ? [ ],
   # 採取と準備の両方のコンテナに付ける、ホストの podman に合わせた run 引数。
   hostArgs ? [ ],
+  # private な npm registry の token のホスト側の path。null なら中継を立てない。
+  npmTokenFile ? null,
+  npmHost ? "npm.pkg.github.com",
   # 準備の後に呼ぶ入口。
   next,
 }:
@@ -59,7 +62,11 @@ stdenvNoCC.mkDerivation {
       --set CHELLY_PREPARE_COLLECT "$out/libexec/chelly-prepare/collect.sh" \
       --set CHELLY_PREPARE_SCRIPT "$out/libexec/chelly-prepare/prepare.sh" \
       --set CHELLY_PREPARE_RUN_ARGS ${lib.escapeShellArg (lib.concatStringsSep "\n" runArgs)} \
-      --set CHELLY_PREPARE_HOST_ARGS ${lib.escapeShellArg (lib.concatStringsSep "\n" hostArgs)}
+      --set CHELLY_PREPARE_HOST_ARGS ${lib.escapeShellArg (lib.concatStringsSep "\n" hostArgs)} \
+      ${lib.optionalString (npmTokenFile != null) ''
+        --set CHELLY_PREPARE_NPM_TOKEN_FILE ${lib.escapeShellArg npmTokenFile} \
+        --set CHELLY_PREPARE_NPM_HOST ${lib.escapeShellArg npmHost} \
+      ''}
     runHook postInstall
   '';
 

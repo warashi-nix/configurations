@@ -6,7 +6,9 @@
 set -euo pipefail
 hash=$1
 cache=$CHELLY_PREPARE_CACHE
-stamp=$cache/prepared/$hash
+# 入れ子の podman で使う image (空白区切り)。ホストの設定から来るので集合の hash に入らず、stamp に含める。
+images=${CHELLY_PREPARE_IMAGES:-}
+stamp=$cache/prepared/$(printf '%s\n%s' "$hash" "$images" | sha256sum | cut -c1-64)
 
 # 同じ volume を使う準備が同時に走っても、store と cache に並行に書かない。
 exec 9>"$cache/.lock"
@@ -54,6 +56,48 @@ if [[ -f $src/flake.nix ]]; then
 		fi
 	fi
 	nix copy --all --to "file://$cache/nix?secret-key=$secret&compression=zstd"
+fi
+
+# npm は lockfile のとおりに cache だけを埋め、lifecycle script は走らせない。node_modules は捨てる。
+# agent は read-only の cache から offline で入れる。cache は integrity でも引けるので、中継の URL で
+# 取ったものを agent は lockfile の元の URL のまま使える。
+npm_args=(--ignore-scripts --cache "$cache/npm" --no-audit --no-fund)
+if [[ -n ${CHELLY_PREPARE_NPM_RELAY:-} ]]; then
+	# private な registry は token を持つ中継に平文で話す。lockfile の resolved の host を中継に書き換える。
+	npm_args+=(--registry="$CHELLY_PREPARE_NPM_RELAY" --replace-registry-host="$CHELLY_PREPARE_NPM_HOST")
+fi
+while IFS= read -r -d '' lock; do
+	work=$(mktemp -d)
+	cp -R "${lock%/*}/." "$work"
+	(cd "$work" && npm ci "${npm_args[@]}" >&2)
+	rm -rf "$work"
+done < <(find "$src" -name package-lock.json -not -path '*/node_modules/*' -print0)
+
+# go は image に無いので、repo が lock した nixpkgs から取る。agent は自分の GOMODCACHE を持ち、
+# この cache を GOPROXY の file:// として先に引く。
+mapfile -d '' gomods < <(find "$src" -name go.mod -print0)
+if ((${#gomods[@]})); then
+	inputs=()
+	[[ -f $src/flake.lock ]] && inputs=(--inputs-from "path:$src")
+	go=$(nix build --accept-flake-config --no-link --print-out-paths "${inputs[@]}" nixpkgs#go)/bin/go
+	for gomod in "${gomods[@]}"; do
+		(cd "${gomod%/*}" && GOMODCACHE=$cache/go GOFLAGS=-modcacherw "$go" mod download >&2)
+	done
+fi
+
+# image は skopeo で tar に取り、準備に入れ子の podman の権限を渡さない。agent は要るときに podman load する。
+# tag は書き換わりうるが、取り直すのは tar を消したときだけにする。
+if [[ -n $images ]]; then
+	mkdir -p "$cache/images"
+	skopeo=$(nix build --no-link --print-out-paths nixpkgs#skopeo)/bin/skopeo
+	read -r -a refs <<<"$images"
+	for ref in "${refs[@]}"; do
+		file=$cache/images/$(printf '%s' "$ref" | tr -c 'A-Za-z0-9._-' '_').tar
+		[[ -s $file ]] && continue
+		rm -f "$file.tmp"
+		"$skopeo" copy --quiet "docker://$ref" "docker-archive:$file.tmp:$ref" >&2
+		mv "$file.tmp" "$file"
+	done
 fi
 
 mkdir -p "$cache/prepared"

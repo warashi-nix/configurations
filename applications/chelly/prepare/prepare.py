@@ -13,6 +13,8 @@ clone から依存を決めるファイルを網の無いコンテナで採取�
   CHELLY_PREPARE_RUN_ARGS    準備のコンテナの podman run 引数 (改行区切り)
   CHELLY_PREPARE_HOST_ARGS   採取と準備の両方に付ける podman run 引数 (改行区切り)
   CHELLY_PREPARE_IMAGE       採取と準備に使う image (既定 chelly:latest)
+  CHELLY_PREPARE_NPM_TOKEN_FILE  private な npm registry の token。あれば準備の間だけ中継を立てる
+  CHELLY_PREPARE_NPM_HOST        その registry の host (既定 npm.pkg.github.com)
 """
 
 import difflib
@@ -27,6 +29,22 @@ import subprocess
 
 GHQ = "/home/warashi/ghq/"
 HASH = re.compile(r"[0-9a-f]{64}")
+# 中継は準備とだけつながる internal network で待ち、外へは agent のいない network から出る。
+RELAY_NETWORK = "chelly-prepare-relay"
+EGRESS_NETWORK = "chelly-prepare-egress"
+RELAY_IMAGE = "docker.io/library/nginx:alpine"
+# token は環境変数で受け、引数に出さない。
+RELAY_SCRIPT = r"""cat >/etc/nginx/nginx.conf <<EOF
+events {}
+http { server { listen 8080; location / {
+  proxy_set_header Authorization "Bearer $CHELLY_NPM_TOKEN";
+  proxy_set_header Host $CHELLY_NPM_HOST;
+  proxy_ssl_server_name on;
+  proxy_pass https://$CHELLY_NPM_HOST;
+} } }
+EOF
+exec nginx -g 'daemon off;'
+"""
 
 
 def fail(message):
@@ -46,6 +64,8 @@ class Config:
         self.run_args = [a for a in env.pop("CHELLY_PREPARE_RUN_ARGS").split("\n") if a]
         self.host_args = [a for a in env.pop("CHELLY_PREPARE_HOST_ARGS", "").split("\n") if a]
         self.image = env.pop("CHELLY_PREPARE_IMAGE", "chelly:latest")
+        self.npm_token_file = env.pop("CHELLY_PREPARE_NPM_TOKEN_FILE", "")
+        self.npm_host = env.pop("CHELLY_PREPARE_NPM_HOST", "npm.pkg.github.com")
 
 
 def clone_of(path, root):
@@ -160,13 +180,54 @@ def check(config, clone, project):
     return None
 
 
-def prepare(config, project, files):
-    result = subprocess.run(
-        [config.podman, "run", "--rm", "--pull=never", "--interactive",
-         "--label=chelly-prepare=prepare", *config.host_args, *config.run_args,
-         "--entrypoint=bash", config.image, "-c", config.script, "chelly-prepare", digest(files)],
-        input=write_set(files), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+def podman(config, *args, env=None):
+    return subprocess.run([config.podman, *args], stdin=subprocess.DEVNULL,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=env)
+
+
+def ensure_network(config, *create):
+    name = create[-1]
+    if podman(config, "network", "exists", name).returncode != 0:
+        created = podman(config, "network", "create", *create)
+        if created.returncode != 0:
+            fail(f"cannot create network {name}: {created.stderr.decode(errors='replace').strip()}")
+
+
+def start_relay(config):
+    """private な npm registry への中継を立て、その名前と準備に足す run 引数を返す。"""
+    token = Path(config.npm_token_file).read_text().strip()
+    ensure_network(config, "--internal", RELAY_NETWORK)
+    ensure_network(config, EGRESS_NETWORK)
+    name = f"chelly-prepare-relay-{os.getpid()}"
+    started = podman(
+        config, "run", "--detach", "--rm", "--pull=missing", f"--name={name}",
+        "--label=chelly-prepare=relay", *config.host_args,
+        f"--network={EGRESS_NETWORK}", f"--network={RELAY_NETWORK}",
+        "--env=CHELLY_NPM_TOKEN", f"--env=CHELLY_NPM_HOST={config.npm_host}",
+        "--entrypoint=sh", RELAY_IMAGE, "-c", RELAY_SCRIPT,
+        env=dict(os.environ, CHELLY_NPM_TOKEN=token),
     )
+    if started.returncode != 0:
+        fail(f"cannot start the npm relay: {started.stderr.decode(errors='replace').strip()}")
+    return name, [
+        "--network=podman", f"--network={RELAY_NETWORK}",
+        f"--env=CHELLY_PREPARE_NPM_RELAY=http://{name}:8080/",
+        f"--env=CHELLY_PREPARE_NPM_HOST={config.npm_host}",
+    ]
+
+
+def prepare(config, project, files):
+    relay, relay_args = start_relay(config) if config.npm_token_file else (None, [])
+    try:
+        result = subprocess.run(
+            [config.podman, "run", "--rm", "--pull=never", "--interactive",
+             "--label=chelly-prepare=prepare", *config.host_args, *config.run_args, *relay_args,
+             "--entrypoint=bash", config.image, "-c", config.script, "chelly-prepare", digest(files)],
+            input=write_set(files), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        )
+    finally:
+        if relay:
+            podman(config, "rm", "--force", "--time=0", relay)
     if result.returncode != 0:
         sys.stderr.write(result.stdout.decode(errors="replace"))
         fail(f"preparation for {project} failed")
