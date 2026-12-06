@@ -1,10 +1,12 @@
 import io
 import json
 import os
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -28,6 +30,9 @@ if "--label=chelly-prepare=collect" in args:
 if args[:2] == ["network", "exists"]:
     sys.exit(1)
 if "--label=chelly-prepare=prepare" in args:
+    if os.environ.get("PREPARE_SLEEP"):
+        open(os.environ["PREPARE_SLEEP"], "w").close()
+        import time; time.sleep(30)
     sys.exit(int(os.environ.get("PREPARE_STATUS", "0")))
 """
 
@@ -257,6 +262,30 @@ class PrepareTest(unittest.TestCase):
         self.assertEqual(networks(prep), ["--network=chelly-prepare"])
         self.assertIn(["network", "create", "--opt=isolate=strict", "chelly-prepare"], [c["args"] for c in calls])
         self.assertEqual(calls[-1]["args"], ["rm", "--force", "--time=0", name])
+
+    def test_relay_has_a_time_limit(self):
+        self.relayed()
+        [relay] = self.calls("relay")
+        self.assertIn("--timeout=3600", relay["args"])
+
+    def test_relay_is_removed_when_the_launch_is_terminated(self):
+        token = self.root / "token"
+        token.write_text("secret-token\n")
+        self.approve_pending(self.prepare("run"))
+        started = self.root / "started"
+        env = dict(self.env, CHELLY_PREPARE_NPM_TOKEN_FILE=str(token), PREPARE_SLEEP=str(started))
+        process = subprocess.Popen(["python3", str(PREPARE), "run"], env=env, cwd=self.clone,
+                                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        deadline = time.time() + 10
+        while not started.exists() and time.time() < deadline:
+            time.sleep(0.05)
+        process.send_signal(signal.SIGTERM)
+        process.wait(timeout=10)
+        calls = json.loads(self.podman_log.read_text())
+        [relay] = [c for c in calls if "--label=chelly-prepare=relay" in c["args"]]
+        name = next(a.removeprefix("--name=") for a in relay["args"] if a.startswith("--name="))
+        self.assertIn(["rm", "--force", "--time=0", name], [c["args"] for c in calls])
+        self.assertIsNone(self.launched())
 
     def test_preparation_runs_on_the_isolated_network_without_a_relay_too(self):
         self.approve_pending(self.prepare("run"))

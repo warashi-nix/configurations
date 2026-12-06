@@ -22,6 +22,7 @@ import hashlib
 import io
 import os
 import re
+import signal
 import sys
 import tarfile
 from pathlib import Path, PurePosixPath
@@ -199,6 +200,8 @@ def start_relay(config):
     started = podman(
         config, "run", "--detach", "--rm", "--pull=missing", f"--name={name}",
         "--label=chelly-prepare=relay", *config.host_args, f"--network={NETWORK}",
+        # この入口が kill -9 などで後始末できなくても、token を持つ中継を残し続けない。
+        "--timeout=3600",
         "--env=CHELLY_NPM_TOKEN", f"--env=CHELLY_NPM_HOST={config.npm_host}",
         "--entrypoint=sh", RELAY_IMAGE, "-c", RELAY_SCRIPT,
         env=dict(os.environ, CHELLY_NPM_TOKEN=token),
@@ -250,6 +253,9 @@ def main(argv):
         approve(config, argv[2] if len(argv) == 3 else "")
         return
     if argv[:1] == ["run"]:
+        # 端末を閉じたときや agentel が止めたときも、finally で中継を消してから終わる。
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, lambda received, _frame: sys.exit(128 + received))
         checked = [(project, check(config, clone, project)) for clone, project in sources(config)]
         if any(files is None for _, files in checked):
             sys.exit(1)
