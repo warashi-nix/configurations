@@ -74,16 +74,18 @@
 
 (defun warashi-agentel-command-prefix (options)
   "起動 option の OPTIONS で agent を動かすコマンド列を返す。
+:profile があれば、chelly にその agent の profile で起動させる。
 :handoff があれば、その名前の clone を chelly に集めさせる。
 `agentel-command-prefix' 用。"
   ;; 起動コマンドを通らない /resume でも拒否するため、ここでも判定する。
   (warashi-agentel--dedicated-directory (plist-get options :cwd))
-  (append (if-let* ((handoff (plist-get options :handoff)))
-              ;; chelly の入口が --handoff を run の前で受け取る。
-              (append (list (car warashi-agentel-dedicated-command-prefix)
-                            "--handoff" handoff)
-                      (cdr warashi-agentel-dedicated-command-prefix))
-            warashi-agentel-dedicated-command-prefix)
+  ;; chelly の入口が --profile と --handoff をこの順で run の前に受け取る。
+  (append (list (car warashi-agentel-dedicated-command-prefix))
+          (when-let* ((profile (plist-get options :profile)))
+            (list "--profile" profile))
+          (when-let* ((handoff (plist-get options :handoff)))
+            (list "--handoff" handoff))
+          (cdr warashi-agentel-dedicated-command-prefix)
           (warashi-agentel--session-name-command options)))
 
 ;;;; 起動コマンド
@@ -158,21 +160,35 @@ VARIANTS の各要素は (NAME MODEL EFFORT)。NAME ごとに
                                nil t)))
     (alist-get name warashi-agentel-variants nil nil #'equal)))
 
-(defun warashi-agentel-project-switch ()
-  "variant を選んで起動し、`project-switch-project' のメニューに戻る。"
-  (interactive)
+(defconst warashi-agentel-web-profile "web"
+  "WebFetch と WebSearch を agent に許す chelly の profile。")
+
+(defun warashi-agentel--profile-options (profile)
+  "PROFILE で起動させる起動 option を返す。PROFILE が nil なら空。"
+  (when profile (list :profile profile)))
+
+(defun warashi-agentel-project-switch (&optional profile)
+  "variant を選んで起動し、`project-switch-project' のメニューに戻る。
+PROFILE があれば chelly のその profile で起動する。prefix 引数なら web profile。"
+  (interactive (list (when current-prefix-arg warashi-agentel-web-profile)))
   (when-let* ((command (warashi-agentel-read-variant)))
     ;; `project-switch-project' は選んだ project を override に入れるだけで、
     ;; `default-directory' は呼び出し元の buffer のまま残す。
     (let ((default-directory (or project-current-directory-override
                                  default-directory)))
-      (funcall command)))
+      (apply command (warashi-agentel--profile-options profile))))
   ;; メニューを開き直すのは、`project-current-directory-override' が
   ;; ディスパッチしたコマンドの終了で消えるため。起動して戻るだけでは元の
   ;; project に居る状態になり、続けて magit を開くのに project を選び直す
   ;; ことになる。M-x から呼んだときに開かないのは、戻る先のメニューが無いため。
   (when project-current-directory-override
     (project-switch-project project-current-directory-override)))
+
+(defun warashi-agentel-project-switch-web ()
+  "`warashi-agentel-project-switch' を web profile で行う。"
+  ;; project のディスパッチは prefix 引数を渡せないので、別のコマンドにする。
+  (interactive)
+  (warashi-agentel-project-switch warashi-agentel-web-profile))
 
 ;;;; 横断作業の起動
 
@@ -215,16 +231,19 @@ VARIANTS の各要素は (NAME MODEL EFFORT)。NAME ごとに
          (complete-with-action action candidates string predicate)))
      nil t)))
 
-(defun warashi-agentel-handoff (name command)
+(defun warashi-agentel-handoff (name command &optional profile)
   "brainium の clone で起動コマンド COMMAND を、handoff NAME の clone を集めて動かす。
 各 repo で同じ NAME を指定して作った clone が、本人と同じ ghq の path に
-mount される。session は \"NAME (handoff)\" の名前で見分ける。"
+mount される。session は \"NAME (handoff)\" の名前で見分ける。
+PROFILE があれば chelly のその profile で起動する。prefix 引数なら web profile。"
   (interactive (list (warashi-agentel--read-handoff)
-                     (warashi-agentel-read-variant)))
+                     (warashi-agentel-read-variant)
+                     (when current-prefix-arg warashi-agentel-web-profile)))
   (when (string-empty-p name)
     (user-error "handoff name is required"))
   (let ((default-directory (file-name-as-directory warashi-agentel-handoff-directory)))
-    (funcall command :handoff name :project (format "%s (handoff)" name))))
+    (apply command :handoff name :project (format "%s (handoff)" name)
+           (warashi-agentel--profile-options profile))))
 
 (provide 'warashi-agentel)
 ;;; warashi-agentel.el ends here

@@ -234,6 +234,24 @@ init.org を評価し直すたびに候補が伸びると選べなくなるた�
     (should started)
     (should-not reopened)))
 
+(ert-deftest warashi-agentel-test-project-switch-web-starts-with-web-profile ()
+  "Web を引く起動は、variant に web profile を起動 option で渡す。
+profile を選ばない起動は profile を渡さない。"
+  (let ((warashi-agentel-variants
+         '(("claude-test" . warashi-agentel-test--variant-command)))
+        (started nil)
+        (project-current-directory-override nil))
+    (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "claude-test"))
+              ((symbol-function 'warashi-agentel-test--variant-command)
+               (lambda (&rest options) (setq started (list options)))))
+      (warashi-agentel-project-switch-web)
+      (should (equal '((:profile "web")) started))
+      (let ((current-prefix-arg '(4)))
+        (call-interactively #'warashi-agentel-project-switch))
+      (should (equal '((:profile "web")) started))
+      (call-interactively #'warashi-agentel-project-switch)
+      (should (equal '(nil) started)))))
+
 ;;;; 横断作業の起動
 
 (defmacro warashi-agentel-test--with-chelly (output &rest body)
@@ -292,6 +310,27 @@ handoff 名と、それを表す session 名を起動 option で渡す。"
       (should (equal (list brainium :handoff "fix" :project "fix (handoff)")
                      started)))))
 
+(ert-deftest warashi-agentel-test-handoff-with-prefix-starts-with-web-profile ()
+  "prefix 引数を付けると、横断作業の session を web profile で起動する。"
+  (warashi-agentel-test--with-workspace (root _outside)
+    (let* ((brainium (expand-file-name "github.com/Warashi/brainium/brainium/" root))
+           (warashi-agentel-handoff-directory brainium)
+           (warashi-agentel-variants
+            '(("claude-test" . warashi-agentel-test--variant-command)))
+           (current-prefix-arg '(4))
+           (started nil))
+      (make-directory brainium t)
+      (cl-letf (((symbol-function 'warashi-agentel-handoff-candidates)
+                 (lambda () '(("fix" . "github.com/acme/lib"))))
+                ((symbol-function 'completing-read)
+                 (lambda (prompt &rest _)
+                   (if (string-prefix-p "Handoff" prompt) "fix" "claude-test")))
+                ((symbol-function 'warashi-agentel-test--variant-command)
+                 (lambda (&rest options) (setq started options))))
+        (call-interactively #'warashi-agentel-handoff))
+      (should (equal '(:handoff "fix" :project "fix (handoff)" :profile "web")
+                     started)))))
+
 (ert-deftest warashi-agentel-test-handoff-without-clones-does-not-ask ()
   "集める clone が無ければ、名前も variant も聞かずに止める。"
   (let ((asked nil))
@@ -343,6 +382,17 @@ project の外では session の名前を付けない。"
                      "CLAUDE_CODE_SESSION_NAME=fix (handoff)")
                    (warashi-agentel-command-prefix
                     (list :cwd root :handoff "fix" :project "fix (handoff)"))))))
+
+(ert-deftest warashi-agentel-test-command-prefix-selects-profile ()
+  "profile があれば、chelly にその agent の profile で起動させる。"
+  (warashi-agentel-test--with-workspace (root _outside)
+    (should (equal '("chelly" "--profile" "web" "run" "--")
+                   (warashi-agentel-command-prefix (list :cwd root :profile "web"))))
+    (should (equal '("chelly" "--profile" "web" "--handoff" "fix" "run" "--" "env"
+                     "CLAUDE_CODE_SESSION_NAME=fix (handoff)")
+                   (warashi-agentel-command-prefix
+                    (list :cwd root :profile "web" :handoff "fix"
+                          :project "fix (handoff)"))))))
 
 (ert-deftest warashi-agentel-test-command-prefix-refuses-symlink-escape ()
   "/resume など起動コマンドを通らない経路でも、逸脱した path では動かさない。"
