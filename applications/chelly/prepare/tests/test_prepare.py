@@ -1,3 +1,5 @@
+import fcntl
+import hashlib
 import io
 import json
 import os
@@ -303,6 +305,31 @@ class PrepareTest(unittest.TestCase):
         self.approve_pending(self.prepare("run"))
         approved = list(self.state.rglob("approved.tar"))
         self.assertEqual([p.relative_to(self.state).parent.as_posix() for p in approved], ["github.com/acme/app"])
+
+
+class PrepareScriptTest(unittest.TestCase):
+    def setUp(self):
+        test_tmp = Path(os.environ.get("TEST_TMPDIR", Path.cwd() / ".test-tmp"))
+        test_tmp.mkdir(parents=True, exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=test_tmp)
+        self.cache = Path(self.temporary.name)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_prepared_set_returns_without_waiting_for_another_preparation(self):
+        digest, images = "a" * 64, "docker.io/library/postgres:17"
+        stamp = hashlib.sha256(f"{digest}\n{images}".encode()).hexdigest()
+        (self.cache / "prepared").mkdir()
+        (self.cache / "prepared" / stamp).touch()
+        with open(self.cache / ".lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            result = subprocess.run(
+                ["bash", str(SCRIPT), digest],
+                env={"PATH": os.environ["PATH"], "CHELLY_PREPARE_CACHE": str(self.cache), "CHELLY_PREPARE_IMAGES": images},
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
 
 
 if __name__ == "__main__":

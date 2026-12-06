@@ -11,6 +11,10 @@ cache=$CHELLY_PREPARE_CACHE
 images=${CHELLY_PREPARE_IMAGES:-}
 stamp=$cache/prepared/$(printf '%s\n%s' "$hash" "$images" | sha256sum | cut -c1-64)
 
+# 済んだ集合は、別の集合の準備が lock を持っていても待たない。stamp は準備の最後に置くので、
+# lock の外から見ても書きかけの cache を指さない。
+[[ -e $stamp ]] && exit 0
+
 # 同じ volume を使う準備が同時に走っても、store と cache に並行に書かない。
 exec 9>"$cache/.lock"
 flock 9
