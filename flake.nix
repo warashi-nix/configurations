@@ -212,6 +212,11 @@
                   workspaces = "/srv/chelly-workspaces";
                   sessionDirectory = "/srv/chelly-workspaces/github.com/Warashi/brainium/brainium";
                 };
+                chelly-prepare = pkgs.callPackage ./applications/chelly/prepare/package.nix {
+                  stateDirectory = "/tmp/chelly-prepare";
+                  workspaces = "/srv/chelly-workspaces";
+                  next = "/bin/false";
+                };
                 chelly-profile = pkgs.callPackage ./applications/chelly/profile/package.nix {
                   webSettings = "/home/warashi/.local/share/chelly/agent-config/managed-settings/web.json";
                   next = "/bin/false";
