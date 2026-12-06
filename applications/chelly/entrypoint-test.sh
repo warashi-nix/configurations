@@ -306,3 +306,43 @@ test -z "$(find "${trust_dir}/config" -name '.claude.json.*')"
 (cd "${trust_dir}/clone" && env -u CLAUDE_CONFIG_DIR HOME="${trust_dir}/home" "${work}/chelly-trust")
 jq -e --arg root "${clone_root}" '. == {projects: {($root): {hasTrustDialogAccepted: true}}}' \
 	"${trust_dir}/home/.claude.json" >/dev/null
+
+# 準備の cache があるときだけ、nix・npm・go をそこへ向ける。無い依存の種類には触れない。
+run_prepare_case() {
+	name="$1"
+	expected_stdout="$2"
+	shift 2
+	case_dir="${work}/prepare-${name}"
+	mkdir -p "${case_dir}/bin" "${case_dir}/home" "${case_dir}/cwd"
+	for path in "$@"; do
+		mkdir -p "${case_dir}/cache/${path%/*}"
+		case "${path}" in
+		*/) ;;
+		*) printf 'chelly-prepare-1:pub\n' >"${case_dir}/cache/${path}" ;;
+		esac
+	done
+	cat >"${case_dir}/bin/agent" <<'AGENT'
+#!/bin/sh
+printf 'NIX_CONFIG=[%s]\nnpm_config_cache=[%s] prefer_offline=[%s]\nGOPROXY=[%s]\n' \
+  "${NIX_CONFIG:-}" "${npm_config_cache:-}" "${npm_config_prefer_offline:-}" "${GOPROXY:-}"
+AGENT
+	printf '#!/bin/sh\n' >"${case_dir}/bin/nix"
+	chmod +x "${case_dir}/bin/agent" "${case_dir}/bin/nix"
+	(
+		cd "${case_dir}/cwd"
+		CHELLY_PREPARE_CACHE="${case_dir}/cache" CHELLY_NIX_BIN="${case_dir}/bin" HOME="${case_dir}/home" \
+			PATH="${case_dir}/bin:${PATH}" "${entrypoint}" agent
+	) >"${case_dir}/stdout" 2>"${case_dir}/stderr"
+	expected_stdout=$(printf '%s' "${expected_stdout}" | sed "s|@CACHE@|${case_dir}/cache|g")
+	expect_output "${case_dir}/stdout" "${expected_stdout}"
+	expect_output "${case_dir}/stderr" ""
+}
+
+run_prepare_case all "NIX_CONFIG=[extra-substituters = file://@CACHE@/nix?priority=10
+extra-trusted-public-keys = chelly-prepare-1:pub]
+npm_config_cache=[@CACHE@/npm] prefer_offline=[true]
+GOPROXY=[file://@CACHE@/go/cache/download,https://proxy.golang.org,direct]" \
+	nix/public-key npm/ go/cache/download/
+run_prepare_case empty "NIX_CONFIG=[]
+npm_config_cache=[] prefer_offline=[]
+GOPROXY=[]"
