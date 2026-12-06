@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # 準備のコンテナの中で、承認した集合 (標準入力の tar) から依存を取得して CHELLY_PREPARE_CACHE に書き出す。
 # $1 は集合の hash。agent は CHELLY_PREPARE_CACHE を read-only で mount し、準備の /nix は見ない。
-# 準備は取得だけで local の derivation を build しない。集合の中の repo 由来の builder を
-# 網のあるこのコンテナで動かさないため。
+# 準備は取得だけで、build するのは cache に無い fixed-output derivation (vendorHash など) に限る。
+# FOD は網が要るので agent では作れず、出力は hash で固定されている。他の repo 由来の builder は
+# 網のあるこのコンテナで動かさない。
 set -euo pipefail
 hash=$1
 cache=$CHELLY_PREPARE_CACHE
@@ -49,6 +50,20 @@ if [[ -f $src/flake.nix ]]; then
 		# --max-jobs 0 は substituter から取れない derivation で失敗するが、取れる build 入力は
 		# --keep-going で取り切る。agent はそれを使って残りを自分で build する。
 		nix build "${nixf[@]}" --no-link --keep-going "path:$src#$attr" || true
+		# nix develop は devShell の閉包とは別に、flake の nixpkgs の bashInteractive を使う。
+		nix build "${nixf[@]}" --no-link --inputs-from "path:$src" nixpkgs#bashInteractive || true
+		mapfile -t fods < <(
+			nix build "${nixf[@]}" --no-link --dry-run "path:$src#$attr" 2>&1 |
+				sed -n '/will be built:$/,/^[^ ]/s|^  \(/nix/store/[^ ]*\.drv\)$|\1|p' |
+				while IFS= read -r drv; do
+					nix derivation show "$drv" |
+						jq -e 'if has("derivations") then .derivations else . end | .[].outputs | any(has("hash"))' >/dev/null &&
+						printf '%s\n' "$drv"
+				done
+		)
+		if ((${#fods[@]})); then
+			nix build --accept-flake-config --no-link --keep-going "${fods[@]/%/^*}"
+		fi
 		# 網の一時的な失敗で取り残した path があれば stamp を置かず、次の起動で取り直す。
 		if nix build "${nixf[@]}" --no-link --dry-run "path:$src#$attr" 2>&1 | grep -q 'will be fetched'; then
 			echo "chelly-prepare: some dependencies could not be fetched" >&2
