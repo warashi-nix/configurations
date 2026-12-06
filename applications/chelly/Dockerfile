@@ -227,6 +227,7 @@ COPY --chmod=0644 <<'EOF' /etc/chelly/AGENTS.md
 - コンテナが起動しても devShell に入れたとは限らない。期待した環境が無ければ起動時の診断や nix develop で原因を確かめる
 - nix と podman が使える。その場だけ必要なツールは nix shell / nix run で用意できる
 - DB などのサービスが必要なら podman (docker 互換コマンド・podman-compose あり) でコンテナとして起動できる
+- ~/.cache/chelly-prepare があれば、依存は起動前に別のコンテナで用意されている。nix・npm・go はそこから取り、image は images/ の tar を podman load してから使う。そこに無い依存は取れないことがあるので、足すときは本人に頼む
 EOF
 
 RUN ln -s /etc/chelly/AGENTS.md /etc/claude-code/CLAUDE.md
@@ -348,6 +349,7 @@ ENV \
 # named volume はマウント先がイメージに存在しないと初回作成時に root 所有になり書き込めなくなる
 # （/nix と同じ理由）。USER 切替後なので mkdir 自体が warashi 所有で作られる。
 RUN mkdir -p \
+        /home/warashi/.cache/chelly-prepare \
         /home/warashi/.cache/go-build \
         /home/warashi/.cache/nix \
         /home/warashi/go/pkg/mod
@@ -478,6 +480,24 @@ if ! command -v nix >/dev/null 2>&1; then
     printf '%s\n' "${chelly_nix_install_log}" >&2
     exit 1
   fi
+fi
+
+# 準備のコンテナが書いた binary cache を、網より先に引く substituter にする。
+if [ -n "${CHELLY_PREPARE_CACHE:-}" ] && [ -s "${CHELLY_PREPARE_CACHE}/nix/public-key" ]; then
+  NIX_CONFIG="extra-substituters = file://${CHELLY_PREPARE_CACHE}/nix?priority=10
+extra-trusted-public-keys = $(cat "${CHELLY_PREPARE_CACHE}/nix/public-key")${NIX_CONFIG:+
+${NIX_CONFIG}}"
+  export NIX_CONFIG
+fi
+# npm は read-only の cache から offline で入れる。cache に無い依存は足せず、本人に準備を頼む。
+if [ -n "${CHELLY_PREPARE_CACHE:-}" ] && [ -d "${CHELLY_PREPARE_CACHE}/npm" ]; then
+  export npm_config_cache="${CHELLY_PREPARE_CACHE}/npm" npm_config_prefer_offline=true \
+    npm_config_logs_dir=/tmp/npm-logs
+fi
+# go は自分の GOMODCACHE を書けるので、準備の cache を module proxy として先に引く。
+if [ -n "${CHELLY_PREPARE_CACHE:-}" ] && [ -d "${CHELLY_PREPARE_CACHE}/go/cache/download" ]; then
+  GOPROXY="file://${CHELLY_PREPARE_CACHE}/go/cache/download,${GOPROXY:-https://proxy.golang.org,direct}"
+  export GOPROXY
 fi
 
 # .#. は既定の package ではなく outputs 全体を選ぶ。getFlake の impure 評価や
